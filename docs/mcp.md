@@ -55,7 +55,7 @@ Each tool needs a scope, and a key only gets the tools it has scopes for:
 | ----------------------- | ------------------- | ------------------------------------------------------------------------- |
 | `list_accounts`         | `accounts:read`     | accounts with their balances, and the group's total in the main currency |
 | `list_categories`       | `categories:read`   | categories with their subcategories                                       |
-| `search_transactions`   | `transactions:read` | transactions by dates, type, account, category or note, a page at a time  |
+| `search_transactions`   | `transactions:read` | transactions by dates, type, account, category, note or amount, paged     |
 | `summarize_by_category` | `transactions:read` | a month's or a range's spending and income by category, as the overview   |
 | `list_series`           | `transactions:read` | repeating series: each payment, how often, the next one and when it ends  |
 | `get_budget`            | `budgets:read`      | a month's budget lines against what was recorded and planned              |

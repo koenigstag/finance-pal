@@ -1,8 +1,8 @@
 import { BadRequestException, Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import type { ServerInferRequest } from '@ts-rest/core';
-import { Repository } from 'typeorm';
-import { Transaction, type Account } from '@ft/api-database';
+import { Between, IsNull, Repository } from 'typeorm';
+import { Transaction, TransactionType, type Account } from '@ft/api-database';
 import type { externalContract } from '@ft/shared-contracts';
 import type { RequestApiKey } from '../_core/authn/request-user';
 import {
@@ -12,6 +12,7 @@ import {
 } from '../ledger/transactions/transactions.service';
 import { ExternalLookupService } from './external-lookup.service';
 import { hashIdempotencyKey, movementFingerprint } from './idempotency';
+import { candidateWindow, paymentMatch, type PaymentCandidate } from './payment-match';
 import { favouriteAccount, findAccount, namesCategory, resolveCategoryPair, transferDestAmount } from './references';
 
 type CreateBody = ServerInferRequest<typeof externalContract.transactions.create>['body'];
@@ -21,6 +22,18 @@ export interface CreatedTransaction {
   transaction: Transaction;
   // An earlier request with the same idempotency key recorded it; this one recorded nothing.
   replayed: boolean;
+  // It was already in the app, planned or entered by hand, and this request recorded the payment
+  // onto it (see CreateOptions.settle) instead of recording a second one.
+  settled: boolean;
+}
+
+export interface CreateOptions {
+  /**
+   * Before recording an expense or an income, look for it among what the account already has:
+   * planned, or entered by hand (see paymentMatch). One that's there takes the payment, as Add now
+   * would, instead of the money being counted twice. Only with an idempotency key, which it keeps.
+   */
+  settle?: boolean;
 }
 
 /**
@@ -41,7 +54,12 @@ export class ExternalTransactionsService {
    * one recorded, and records nothing — whether the transaction has been edited since, or deleted,
    * which a repeat mustn't undo. The same key asking for different money is refused instead.
    */
-  async create(apiKey: RequestApiKey, body: CreateBody, idempotencyKey?: string): Promise<CreatedTransaction> {
+  async create(
+    apiKey: RequestApiKey,
+    body: CreateBody,
+    idempotencyKey?: string,
+    options: CreateOptions = {},
+  ): Promise<CreatedTransaction> {
     const { userId, groupId } = apiKey;
     let idempotency: TransactionIdempotency | undefined;
     if (idempotencyKey !== undefined) {
@@ -53,7 +71,7 @@ export class ExternalTransactionsService {
             'This idempotency key was already used for a different transaction; a new transaction needs a new key',
           );
         }
-        return { transaction: earlier, replayed: true };
+        return { transaction: earlier, replayed: true, settled: false };
       }
     }
 
@@ -76,14 +94,34 @@ export class ExternalTransactionsService {
 
     const pair = namesCategory(body) ? resolveCategoryPair(await this.lookup.categoriesOf(groupId), body.type, body) : {};
     const note = body.note?.trim();
+    // The moment the request arrives, which for a notification is when the money moved.
+    const at = body.date ? new Date(body.date) : new Date();
+
+    if (options.settle && idempotency && body.type !== 'transfer') {
+      const categoryId = pair.categoryId ?? null;
+      const match = paymentMatch(await this.settleCandidates(groupId, account.id, body.type, at), {
+        at,
+        amount: body.amount,
+        categoryId,
+      });
+      if (match) {
+        const { transaction } = await this.transactions.settle(
+          userId,
+          groupId,
+          match.id,
+          { at, amount: body.amount, categoryId, subcategoryId: pair.subcategoryId ?? null, note: note || null },
+          idempotency,
+        );
+        return { transaction, replayed: false, settled: true };
+      }
+    }
 
     const { transaction } = await this.transactions.create(
       userId,
       groupId,
       {
         type: body.type,
-        // The moment the request arrives, which for a notification is when the money moved.
-        date: body.date ?? new Date().toISOString(),
+        date: at.toISOString(),
         amount: body.amount,
         // A transaction is recorded in its account's currency, as the app itself does.
         currencyId: account.currencyId,
@@ -97,7 +135,29 @@ export class ExternalTransactionsService {
       },
       idempotency,
     );
-    return { transaction, replayed: false };
+    return { transaction, replayed: false, settled: false };
+  }
+
+  /**
+   * What on the account might be the payment reported at `at`, for paymentMatch to choose among: of
+   * its type, dated near enough, and not itself recorded for an idempotency key — a notification's,
+   * which was a payment of its own. Locked until the request ends, so two notifications arriving
+   * together can't both take the same one: the second waits, and then no longer finds it.
+   */
+  private settleCandidates(groupId: string, accountId: string, type: 'expense' | 'income', at: Date): Promise<PaymentCandidate[]> {
+    const { from, to } = candidateWindow(at);
+    return this.stored.find({
+      select: { id: true, date: true, amount: true, categoryId: true, recurringRuleId: true },
+      where: {
+        groupId,
+        accountId,
+        type: type as TransactionType,
+        idempotencyKey: IsNull(),
+        date: Between(from, to),
+      },
+      order: { date: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+    });
   }
 
   /**

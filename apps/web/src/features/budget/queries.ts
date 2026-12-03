@@ -30,6 +30,28 @@ export function useBudgetTotals(groupId: string, month: string, enabled = true) 
   });
 }
 
+/**
+ * The months (YYYY-MM) with something in their budget to copy, latest first: where a month nobody
+ * has budgeted yet can copy its lines from. Not fetched while `enabled` is false.
+ */
+export function useBudgetMonths(groupId: string, enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.budgetMonths(groupId),
+    queryFn: () => unwrap(api.budgets.months({ params: { groupId } }), 200),
+    enabled,
+  });
+}
+
+/** Copies a month's lines into another (both YYYY-MM): the ones it doesn't have yet. */
+export function useCopyBudget(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (body: { from: string; to: string }) => unwrap(api.budgets.copy({ params: { groupId }, body }), 201),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.budgets(groupId) }),
+  });
+}
+
 /** Adds a line, or changes the amount of the one budgetId names. */
 export function useSaveBudget(groupId: string) {
   const queryClient = useQueryClient();

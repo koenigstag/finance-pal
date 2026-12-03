@@ -9,6 +9,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { cn } from '@/lib/utils';
+import type { AmountBounds } from './amount-filter';
 import { useTransactionPages, type RecurringRule, type Transaction, type TransactionFilters } from './queries';
 import { periodBounds, periodKey, type Period } from '@/features/period/period';
 import { TransactionList } from './transaction-list';
@@ -23,6 +24,7 @@ interface PeriodTransactionsProps {
   categoryId?: string;
   type?: TransactionFilters['type'];
   search: string;
+  amountBounds: AmountBounds;
   accounts: Account[];
   categories: Category[];
   rules: RecurringRule[];
@@ -48,6 +50,7 @@ export function PeriodTransactions({
   categoryId,
   type,
   search,
+  amountBounds,
   accounts,
   categories,
   rules,
@@ -57,10 +60,17 @@ export function PeriodTransactions({
   const { t } = useTranslation();
   const key = periodKey(period);
   const filters = useMemo<TransactionFilters>(
-    () => ({ ...periodBounds(period), accountId, categoryId, type, search: search || undefined }),
+    () => ({
+      ...periodBounds(period),
+      accountId,
+      categoryId,
+      type,
+      search: search || undefined,
+      ...amountBounds,
+    }),
     // The key stands for the period: a new object for the same days asks for nothing new.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, accountId, categoryId, type, search],
+    [key, accountId, categoryId, type, search, amountBounds],
   );
   const pages = useTransactionPages(groupId, filters);
   const loaded = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);

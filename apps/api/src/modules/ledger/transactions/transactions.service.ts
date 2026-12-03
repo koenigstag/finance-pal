@@ -64,6 +64,12 @@ export interface ListTransactionsFilter {
   dateFrom?: string;
   dateTo?: string;
   search?: string;
+  // Bounds on the amount: either the amount or destAmount, the other currency's figure a
+  // transaction shows beside it, is within all of them.
+  amountMin?: string;
+  amountAbove?: string;
+  amountMax?: string;
+  amountBelow?: string;
   // Only what was added through the API key of this name, case aside.
   source?: string;
 }
@@ -75,6 +81,14 @@ export interface TransactionPage {
 }
 
 const DEFAULT_LIMIT = 50;
+
+// Each bound on the amount a list can be filtered by, and how a figure compares to it.
+const AMOUNT_BOUNDS = [
+  ['amountMin', '>='],
+  ['amountAbove', '>'],
+  ['amountMax', '<='],
+  ['amountBelow', '<'],
+] as const satisfies readonly (readonly [keyof ListTransactionsFilter, string])[];
 
 // An amount from the balance worked out before its date: a planned one, still to follow its account.
 function isEstimate(asOf: Date | null, date: Date): boolean {
@@ -136,6 +150,16 @@ export class TransactionsService {
     }
     if (filter.search) {
       qb.andWhere('t.note ILIKE :search', { search: `%${filter.search}%` });
+    }
+    const amountBounds = AMOUNT_BOUNDS.filter(([name]) => filter[name]);
+    if (amountBounds.length > 0) {
+      // One figure within every bound: a transfer of 100 that received 4000 isn't "between 200 and
+      // 3000" for having one figure above the first and one below the second.
+      const within = (column: string) => amountBounds.map(([name, compare]) => `${column} ${compare} :${name}`).join(' AND ');
+      qb.andWhere(
+        `((${within('t.amount')}) OR (${within('t.dest_amount')}))`,
+        Object.fromEntries(amountBounds.map(([name]) => [name, filter[name]])),
+      );
     }
     if (filter.source) {
       qb.andWhere('lower(t.source) = lower(:source)', { source: filter.source });
@@ -391,6 +415,58 @@ export class TransactionsService {
       groupId,
     });
     return { transaction, tagIds };
+  }
+
+  /**
+   * Records a payment a bank reports onto the transaction already in the app for it, rather than
+   * as a second one: what was paid, as the bank says, and the request's idempotency key, so the
+   * same notification arriving again finds this transaction as it would one it had recorded. A plan
+   * is dated `at`, which makes it count, as Add now does — and a series' planned occurrence moves
+   * the series on to its next; what has already happened keeps its date.
+   *
+   * The group hears of a plan that has now happened as of any payment just recorded. What had
+   * happened already was announced then, by the scheduler or when it was entered.
+   */
+  @Transactional()
+  async settle(
+    userId: string,
+    groupId: string,
+    transactionId: string,
+    payment: { at: Date; amount: string; categoryId: string | null; subcategoryId: string | null; note: string | null },
+    idempotency: TransactionIdempotency,
+  ): Promise<{ transaction: Transaction; tagIds: string[] }> {
+    const { groupName } = await this.authorize(userId, groupId, 'update', 'Transaction');
+    const existing = await this.findOrFail(groupId, transactionId);
+    const planned = existing.date.getTime() > payment.at.getTime();
+
+    await this.update(userId, groupId, transactionId, {
+      amount: payment.amount,
+      // What the bank charged, typed: no longer worked out from the balance.
+      percentage: null,
+      roundBalanceTo: null,
+      ...(planned && { date: payment.at.toISOString() }),
+      // What someone filed it under, or called it, stays; the bank's only fills in what's missing.
+      ...(existing.categoryId === null &&
+        payment.categoryId !== null && { categoryId: payment.categoryId, subcategoryId: payment.subcategoryId }),
+      ...(existing.note === null && payment.note !== null && { note: payment.note }),
+    });
+    await this.transactions.update(
+      { id: transactionId, groupId },
+      { idempotencyKey: idempotency.key, idempotencyFingerprint: idempotency.fingerprint },
+    );
+
+    const transaction = await this.findOrFail(groupId, transactionId);
+    if (planned && transaction.date.getTime() <= Date.now()) {
+      await this.push.transactionRecorded({
+        groupId,
+        groupName,
+        actorUserId: userId,
+        type: transaction.type,
+        amount: transaction.amount,
+        currencyId: transaction.currencyId,
+      });
+    }
+    return { transaction, tagIds: (await this.loadTagIds([transactionId])).get(transactionId) ?? [] };
   }
 
   @Transactional()

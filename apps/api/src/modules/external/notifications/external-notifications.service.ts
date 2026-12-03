@@ -20,7 +20,9 @@ export type ForwardedNotification =
  * Records what a forwarded bank notification says. The phone knows only which bank's app posted
  * it; the rest comes from here — the bank's parser reads the text, the group's settings say which
  * account receives that bank's notifications, and its category rules which category it goes in. The recording itself is the external API's
- * POST /transactions, idempotency included, so permissions, validation and balances are the same.
+ * POST /transactions, idempotency included, so permissions, validation and balances are the same —
+ * except that a payment already in the app is recorded onto it rather than a second time (see
+ * paymentMatch).
  */
 @Injectable()
 export class ExternalNotificationsService {
@@ -74,7 +76,9 @@ export class ExternalNotificationsService {
             parsed.counterparty,
           );
 
-    const { transaction, replayed } = await this.transactions.create(
+    // A payment already in the app — planned, or entered by someone as they paid — takes what the
+    // bank says instead of being recorded a second time.
+    const { transaction, replayed, settled } = await this.transactions.create(
       apiKey,
       {
         type: parsed.type,
@@ -85,7 +89,12 @@ export class ExternalNotificationsService {
         ...(filed?.subcategoryId && { subcategoryId: filed.subcategoryId }),
       },
       notificationKey(bank, text),
+      { settle: true },
     );
+    if (settled) {
+      // Which one, should it turn out to be the wrong one; the text stays out, as always.
+      this.logger.log(`Recorded ${bank} notification (key ${apiKey.id}) onto transaction ${transaction.id}, already in the app`);
+    }
     return { recorded: true, transaction, replayed };
   }
 }
