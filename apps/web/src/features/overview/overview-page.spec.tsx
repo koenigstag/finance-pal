@@ -6,7 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineAbilityFor } from '@ft/shared-contracts';
 import '@/i18n';
 import type { Account } from '@/features/accounts/queries';
-import type { Budget, BudgetTotals } from '@/features/budget/queries';
 import type { Category } from '@/features/categories/queries';
 import { GroupScopeContext } from '@/features/groups/group-context';
 import { queryKeys } from '@/lib/query-keys';
@@ -90,28 +89,24 @@ const october: OverviewDays = [
   { ...spent('05', '9000.00', { categoryId: 'salary' }), type: 'income' },
 ];
 
-const budgetLine = (id: string, categoryId: string, amount: string): Budget => ({
-  id,
-  groupId,
-  month: '2026-10',
-  categoryId,
-  accountId: null,
-  amount,
-  currencyId: UAH,
-  createdAt: '2026-10-01T00:00:00.000Z',
-  updatedAt: '2026-10-01T00:00:00.000Z',
-});
-const octoberBudget = [budgetLine('l1', 'groceries', '15000.00'), budgetLine('l2', 'salary', '35000.00')];
-const octoberBudgetTotals: BudgetTotals = {
-  categories: [{ categoryId: 'groceries', type: 'expense', currencyId: UAH, recorded: '500.00', planned: '800.00' }],
-  accounts: [{ accountId: 'card', recorded: '-1230.00', planned: '-800.00' }],
-};
-
 // Where a row leads, read off the URL.
 function Location() {
   const location = useLocation();
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
+
+// The period on screen, between the two waiting either side of it, which show their own totals.
+const shownPanel = (): HTMLElement => {
+  const waiting = document.querySelector('[inert]');
+  const panel = [...(waiting?.parentElement?.children ?? [])].find((child) => !child.hasAttribute('inert'));
+  if (!(panel instanceof HTMLElement)) {
+    throw new Error('No period on screen');
+  }
+  return panel;
+};
+// What the period on screen brought in or gave out.
+const totalOf = (label: 'Income' | 'Expenses') =>
+  within(shownPanel()).getByText(label, { selector: 'dt' }).parentElement?.textContent;
 
 // A segment of the ring, by its row's key.
 const segment = (ring: HTMLElement, key: string): Element => {
@@ -132,8 +127,6 @@ const renderPage = (entry: string, stores = new RootStore()) => {
   queryClient.setQueryData(queryKeys.exchangeRates, { base: 'UAH', rates: {}, publishedOn: '2026-10-12', provider: 'test', attribution: null });
   queryClient.setQueryData(queryKeys.allCategories(groupId), categories);
   queryClient.setQueryData(queryKeys.allAccounts(groupId), [loan, card]);
-  queryClient.setQueryData(queryKeys.budgetLines(groupId, '2026-10'), octoberBudget);
-  queryClient.setQueryData(queryKeys.budgetTotals(groupId, '2026-10'), octoberBudgetTotals);
   for (const month of ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']) {
     queryClient.setQueryData(queryKeys.overviewDays(groupId, month), month === '2026-10' ? october : []);
   }
@@ -178,27 +171,31 @@ describe('OverviewPage', () => {
     // 1 230 over the twelve days so far.
     expect(screen.getByText('₴102.50')).toBeTruthy();
     expect(screen.getByText('₴717.50')).toBeTruthy();
-    expect(screen.getByText('₴1,230.00')).toBeTruthy();
+    expect(screen.getByText('For the month').parentElement?.textContent).toContain('₴1,230.00');
   });
 
-  it('shows where the month started and where it is headed, on either tab', () => {
+  it('shows what the month brought in and gave out, on either tab', () => {
     renderPage(`/g/${groupId}/overview?month=2026-10`);
 
-    // The card held 20 000 and the 1 230 that has gone from it since the month began.
-    expect(screen.getByText('Start of month').parentElement?.textContent).toContain('₴21,230.00');
-    // 19 200 once the planned 800 has gone, less the 13 700 groceries still leave, and the 35 000 of salary to come.
-    expect(screen.getByText('Forecast').parentElement?.textContent).toContain('₴40,500.00');
+    // The salary, and everything spent and paid off.
+    expect(totalOf('Income')).toContain('₴9,000.00');
+    expect(totalOf('Expenses')).toContain('₴1,230.00');
 
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Income' }), { button: 0 });
-    expect(screen.getByText('Forecast').parentElement?.textContent).toContain('₴40,500.00');
+    expect(totalOf('Income')).toContain('₴9,000.00');
+    expect(totalOf('Expenses')).toContain('₴1,230.00');
   });
 
-  it('shows the balance for the month under way only', () => {
+  it('shows them for a month gone by, and zero for one still to come', () => {
     vi.setSystemTime(new Date(2026, 11, 13, 12));
-    renderPage(`/g/${groupId}/overview?month=2026-10`);
+    const { unmount } = renderPage(`/g/${groupId}/overview?month=2026-10`);
+    expect(totalOf('Income')).toContain('₴9,000.00');
+    unmount();
 
-    expect(screen.queryByText('Start of month')).toBeNull();
-    expect(screen.queryByText('Forecast')).toBeNull();
+    vi.setSystemTime(new Date(2026, 9, 12, 15));
+    renderPage(`/g/${groupId}/overview?month=2026-11`);
+    expect(totalOf('Income')).toContain('₴0.00');
+    expect(totalOf('Expenses')).toContain('₴0.00');
   });
 
   it('lists the three largest with their share, and folds the rest into one row that opens', () => {
@@ -306,8 +303,8 @@ describe('OverviewPage', () => {
     expect(screen.getByText('For the year').parentElement?.textContent).toContain('₴1,230.00');
     // 1 230 over the 285 days of the year so far.
     expect(screen.getByText('Per day').parentElement?.textContent).toContain('₴4.32');
-    // The budget's forecast is the month under way's, not the year's.
-    expect(screen.queryByText('Forecast')).toBeNull();
+    // What the year brought in, not only its month under way.
+    expect(totalOf('Income')).toContain('₴9,000.00');
   });
 
   it('switches to another period from the menu behind its name, and shares it with the transactions', () => {

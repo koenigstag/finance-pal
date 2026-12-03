@@ -856,10 +856,6 @@ export const ru: Catalog<typeof en> = {
       year: 'За год',
       range: 'За период',
     },
-    balance: {
-      start: 'Начало месяца',
-      forecast: 'Прогноз',
-    },
     more: 'Ещё',
     noCategory: 'Без категории',
     debt: 'Долг',

@@ -11,13 +11,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
-import { buildBudgetView, type MonthBalance } from '@/features/budget/budget-model';
-import { useBudgets, useBudgetTotals } from '@/features/budget/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { formatPeriod, periodHasDay, periodKey, type Period } from '@/features/period/period';
-import { todayInput } from '@/lib/dates';
+import { formatPeriod, periodKey, type Period } from '@/features/period/period';
 import { formatMoney, moneySign } from '@/lib/money';
-import { signColor } from '@/lib/money-colors';
+import { MONEY_COLORS, transactionTypeColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import type { OverviewChart } from './overview-chart';
 import {
@@ -80,11 +77,6 @@ export function PeriodOverview({
   const days = useOverviewDays(groupId, period);
   // The start of today: the averages move on with the date, not with every render.
   const today = startOfDay(new Date()).getTime();
-  const isThisMonth = period.kind === 'month' && periodHasDay(period, todayInput());
-  // The balance row's forecast goes by the budget, which only the month under way needs.
-  const monthKey = period.kind === 'all' ? '' : period.from.slice(0, 7);
-  const budgetLines = useBudgets(groupId, monthKey, isThisMonth);
-  const budgetTotals = useBudgetTotals(groupId, monthKey, isThisMonth);
 
   const view = useMemo(
     () =>
@@ -95,22 +87,7 @@ export function PeriodOverview({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [days.data, key, today, categories, accounts, mainCurrencyId, rate],
   );
-  const budget = useMemo(
-    () =>
-      isThisMonth && budgetLines.data && budgetTotals.data
-        ? buildBudgetView({
-            lines: budgetLines.data,
-            totals: budgetTotals.data,
-            categories,
-            accounts,
-            mainCurrencyId,
-            rate,
-            current: true,
-          })
-        : null,
-    [isThisMonth, budgetLines.data, budgetTotals.data, categories, accounts, mainCurrencyId, rate],
-  );
-  const missingCurrencyIds = [...new Set([...(view?.missingCurrencyIds ?? []), ...(budget?.missingCurrencyIds ?? [])])];
+  const missingCurrencyIds = view?.missingCurrencyIds ?? [];
   const tab = view?.[type];
   const money = (amount: string) =>
     formatMoney(amount, currencyCodes.get(mainCurrencyId ?? -1), i18n.language, { currencyDisplay: 'narrowSymbol' });
@@ -129,7 +106,7 @@ export function PeriodOverview({
         <QueryError onRetry={() => void days.refetch()} />
       ) : (
         <div className="flex flex-col gap-6">
-          {budget?.balance && <Balance balance={budget.balance} money={money} />}
+          <Totals income={view.income.total} expense={view.expense.total} money={money} />
           {tab.rows.length === 0 ? (
             <Empty className="border">
               <EmptyHeader>
@@ -216,21 +193,29 @@ export function PeriodOverview({
   );
 }
 
-// Where the month started and where it's headed, side by side, each figure under its name.
-function Balance({ balance, money }: { balance: MonthBalance; money: (amount: string) => string }) {
+// What the period brought in and gave out, side by side, each figure under its name: the totals of
+// the two tabs. Nothing has happened yet in a period still to come, so it reads zero on both.
+function Totals({ income, expense, money }: { income: string; expense: string; money: (amount: string) => string }) {
   const { t } = useTranslation();
   const items = [
-    { key: 'start', label: t('overview.balance.start'), amount: balance.start },
-    { key: 'forecast', label: t('overview.balance.forecast'), amount: balance.forecast },
-  ];
+    { type: 'income', amount: income },
+    { type: 'expense', amount: expense },
+  ] as const;
 
   return (
-    // The figures never wrap: in a window too narrow for both, the forecast moves under the start.
+    // The figures never wrap: in a window too narrow for both, the expenses move under the income.
     <dl className="flex flex-wrap justify-between gap-x-4 gap-y-2 rounded-xl border bg-muted/40 px-4 py-3">
-      {items.map(({ key, label, amount }) => (
-        <div key={key} className="flex flex-col gap-0.5 last:ml-auto last:items-end last:text-right">
-          <dt className="text-sm whitespace-nowrap text-muted-foreground">{label}</dt>
-          <dd className={cn('font-medium whitespace-nowrap tabular-nums', signColor(moneySign(amount)))}>{money(amount)}</dd>
+      {items.map(({ type, amount }) => (
+        <div key={type} className="flex flex-col gap-0.5 last:ml-auto last:items-end last:text-right">
+          <dt className="text-sm whitespace-nowrap text-muted-foreground">{t(`overview.tabs.${type}`)}</dt>
+          <dd
+            className={cn(
+              'font-medium whitespace-nowrap tabular-nums',
+              moneySign(amount) === 0 ? MONEY_COLORS.neutral : transactionTypeColor(type),
+            )}
+          >
+            {money(amount)}
+          </dd>
         </div>
       ))}
     </dl>

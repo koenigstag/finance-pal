@@ -856,10 +856,6 @@ export const uk: Catalog<typeof en> = {
       year: 'За рік',
       range: 'За період',
     },
-    balance: {
-      start: 'Початок місяця',
-      forecast: 'Прогноз',
-    },
     more: 'Ще',
     noCategory: 'Без категорії',
     debt: 'Борг',
