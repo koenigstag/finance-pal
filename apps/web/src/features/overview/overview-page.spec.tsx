@@ -243,7 +243,7 @@ describe('OverviewPage', () => {
     renderPage(`/g/${groupId}/overview?month=2026-10`);
 
     fireEvent.click(screen.getByRole('button', { name: 'Flow' }));
-    const dialog = screen.getByRole('dialog');
+    const dialog = screen.getByRole('dialog', { name: 'Money flow' });
     expect(dialog.textContent).toContain('October 2026');
     // 9 000 received, 1 230 spent.
     // The figure above the chart, besides the flow of that name on it.

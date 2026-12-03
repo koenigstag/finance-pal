@@ -819,7 +819,7 @@ export const ru: Catalog<typeof en> = {
     },
     flow: {
       open: 'Поток',
-      title: 'Поток',
+      title: 'Поток денег',
       chartLabel: 'Откуда пришли деньги и куда ушли, {{month}}',
       total: 'Всего',
       surplus: 'Осталось',
