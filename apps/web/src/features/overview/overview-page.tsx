@@ -1,5 +1,5 @@
-import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
-import { useCallback, useMemo } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon, WaypointsIcon } from 'lucide-react';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { PageHeader } from '@/components/page-header';
@@ -14,6 +14,7 @@ import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
 import { usePageMonth } from '@/lib/page-month';
 import { useSwipeTrack } from '@/lib/swipe';
 import { capitalizeFirst } from '@/lib/text';
+import { FlowDialog } from './flow-dialog';
 import { MonthOverview, type SelectableSource } from './month-overview';
 import { OVERVIEW_TYPES, type OverviewType, type OverviewViewInput } from './overview-model';
 
@@ -50,6 +51,9 @@ export function OverviewPage() {
       },
       { replace: true },
     );
+
+  // The month as one flow, from what came in to what went out, over the page.
+  const [flowOpen, setFlowOpen] = useState(false);
 
   // The month on screen and the ones either side of it, loaded and waiting just out of sight, as on
   // the transactions page; a move shifts which months those are, so there is no first or last.
@@ -91,13 +95,20 @@ export function OverviewPage() {
         onValueChange={(value) => setType(value as OverviewType)}
         className="min-h-0 flex-1 gap-4"
       >
-        <TabsList className="w-full shrink-0 md:w-80">
-          {OVERVIEW_TYPES.map((option) => (
-            <TabsTrigger key={option} value={option}>
-              {t(`overview.tabs.${option}`)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
+        <div className="flex shrink-0 items-center gap-2">
+          <TabsList className="min-w-0 flex-1 md:w-80 md:flex-none">
+            {OVERVIEW_TYPES.map((option) => (
+              <TabsTrigger key={option} value={option}>
+                {t(`overview.tabs.${option}`)}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {/* Both tabs at once: where the month's money came from and where it went. */}
+          <Button variant="outline" className="h-8 shrink-0" onClick={() => setFlowOpen(true)}>
+            <WaypointsIcon />
+            {t('overview.flow.open')}
+          </Button>
+        </div>
 
         <TabsContent value={type} className="flex min-h-0 flex-col">
           {/* Three months side by side, clipped to the one in the middle, as on the transactions page. */}
@@ -121,6 +132,18 @@ export function OverviewPage() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <FlowDialog
+        open={flowOpen}
+        onOpenChange={setFlowOpen}
+        groupId={group.id}
+        month={months[1]}
+        categories={categories.data ?? []}
+        accounts={accounts.data ?? []}
+        mainCurrencyId={profile.data?.mainCurrencyId}
+        rate={rate}
+        onSelect={showTransactions}
+      />
     </section>
   );
 }

@@ -839,6 +839,23 @@ export const en = {
       income: 'Nothing received this month',
       description: 'Only what has already happened counts: a planned transaction shows up here once its day comes.',
     },
+    // The month as one Sankey chart: income on the left, through what it all comes to, out to the expenses.
+    flow: {
+      open: 'Flow',
+      title: 'Flow',
+      chartLabel: 'Where the money came from and where it went, {{month}}',
+      // The middle column: the income, or the expenses when they were larger.
+      total: 'Total',
+      // What the income left once the expenses were paid.
+      surplus: 'Left over',
+      // What was spent beyond the income, out of what the accounts held.
+      deficit: 'Beyond income',
+      shareOfIncome: '{{percent}} of income',
+      shareOfExpense: '{{percent}} of expenses',
+      hint: 'Tap a flow to see it on its own.',
+      transactions: 'Transactions',
+      empty: 'Nothing came in or went out this month',
+    },
   },
   budget: {
     title: 'Budget',

@@ -188,11 +188,11 @@ function Balance({ balance, money }: { balance: MonthBalance; money: (amount: st
 }
 
 // Stacked rather than side by side: the label above, the figure under it.
-function Stat({ label, value }: { label: string; value: string }) {
+export function Stat({ label, value, valueClassName }: { label: string; value: string; valueClassName?: string }) {
   return (
     <div className="flex flex-auto flex-col gap-0.5 rounded-xl border px-3 py-2">
       <dt className="truncate text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium whitespace-nowrap tabular-nums">{value}</dd>
+      <dd className={cn('text-sm font-medium whitespace-nowrap tabular-nums', valueClassName)}>{value}</dd>
     </div>
   );
 }
