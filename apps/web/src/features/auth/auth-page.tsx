@@ -97,11 +97,18 @@ export const AuthPage = observer(function AuthPage({ mode }: { mode: Mode }) {
               <p className="text-center text-sm text-muted-foreground">
                 {mode === 'login' ? (
                   <>
-                    {t('auth.login.noAccount')} <Link className="underline" to="/register">{t('auth.register.title')}</Link>
+                    {/* The state carries where to go once signed in, such as back to an invite link. */}
+                    {t('auth.login.noAccount')}{' '}
+                    <Link className="underline" to="/register" state={location.state}>
+                      {t('auth.register.title')}
+                    </Link>
                   </>
                 ) : (
                   <>
-                    {t('auth.register.haveAccount')} <Link className="underline" to="/login">{t('auth.login.title')}</Link>
+                    {t('auth.register.haveAccount')}{' '}
+                    <Link className="underline" to="/login" state={location.state}>
+                      {t('auth.login.title')}
+                    </Link>
                   </>
                 )}
               </p>

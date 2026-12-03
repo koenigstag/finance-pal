@@ -6,6 +6,7 @@ export * from './currency.entity.js';
 export * from './profile.entity.js';
 export * from './group.entity.js';
 export * from './group-member.entity.js';
+export * from './group-invite.entity.js';
 export * from './category.entity.js';
 export * from './tag.entity.js';
 export * from './account.entity.js';

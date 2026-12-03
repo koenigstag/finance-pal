@@ -19,6 +19,8 @@ export type PushMessage =
       currency: string;
     }
   | { kind: 'member.added'; groupId: string; groupName: string; actor: string | null }
+  // Someone joined through an invite link; told to whoever made the link.
+  | { kind: 'member.joined'; groupId: string; groupName: string; actor: string | null }
   | { kind: 'planned.recorded'; groupId: string; groupName: string; type: TransactionKind; amount: string; currency: string }
   // Somebody's own note, scheduled for this moment. Its text is theirs, not the catalogue's.
   | { kind: 'scheduled.due'; id: string; groupId: string; groupName: string; text: string }
@@ -34,6 +36,7 @@ export function topicFor(message: PushMessage): PushTopic | null {
     case 'transaction.recorded':
       return 'transactions';
     case 'member.added':
+    case 'member.joined':
       return 'members';
     case 'planned.recorded':
       return 'planned';
@@ -55,6 +58,7 @@ interface PushStrings {
   recorded: Record<TransactionKind, (actor: string, amount: string) => string>;
   planned: Record<TransactionKind, (amount: string) => string>;
   memberAdded: (actor: string) => string;
+  memberJoined: (actor: string) => string;
   test: { title: string; body: string };
 }
 
@@ -74,6 +78,7 @@ const STRINGS: Record<Language, PushStrings> = {
       transfer: (amount) => `A planned transfer of ${amount} was recorded`,
     },
     memberAdded: (actor) => `${actor} added you to this group`,
+    memberJoined: (actor) => `${actor} joined through your invite link`,
     test: { title: 'Finance Pal', body: 'Notifications are working on this device.' },
   },
   uk: {
@@ -89,6 +94,7 @@ const STRINGS: Record<Language, PushStrings> = {
       transfer: (amount) => `Запланований переказ ${amount} записано`,
     },
     memberAdded: (actor) => `${actor} додав(ла) вас до цієї групи`,
+    memberJoined: (actor) => `${actor} приєднався(лася) за вашим посиланням-запрошенням`,
     test: { title: 'Finance Pal', body: 'Сповіщення на цьому пристрої працюють.' },
   },
   ru: {
@@ -104,6 +110,7 @@ const STRINGS: Record<Language, PushStrings> = {
       transfer: (amount) => `Запланированный перевод ${amount} добавлен`,
     },
     memberAdded: (actor) => `${actor} добавил(а) вас в эту группу`,
+    memberJoined: (actor) => `${actor} присоединился(-ась) по вашей ссылке-приглашению`,
     test: { title: 'Finance Pal', body: 'Уведомления на этом устройстве работают.' },
   },
 };
@@ -167,6 +174,15 @@ export function renderPushMessage(message: PushMessage, language: string): PushP
         body: strings.memberAdded(message.actor ?? strings.someone),
         path: `g/${message.groupId}`,
         tag: `members:${message.groupId}`,
+      };
+    case 'member.joined':
+      return {
+        title: message.groupName,
+        body: strings.memberJoined(message.actor ?? strings.someone),
+        path: `g/${message.groupId}`,
+        // Its own tag: "added to a group" is news for the person added, this for the inviter, and
+        // two people joining one after the other are two people.
+        tag: `joined:${message.groupId}:${message.actor ?? ''}`,
       };
     case 'scheduled.due':
       return {

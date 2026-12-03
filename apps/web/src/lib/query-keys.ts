@@ -13,6 +13,7 @@ export const queryKeys = {
   groups: ['groups'] as const,
   group: (groupId: string) => ['group', groupId] as const,
   members: (groupId: string) => ['group', groupId, 'members'] as const,
+  invites: (groupId: string) => ['group', groupId, 'invites'] as const,
   accounts: (groupId: string) => ['group', groupId, 'accounts'] as const,
   allAccounts: (groupId: string) => ['group', groupId, 'accounts', 'all'] as const,
   accountUsage: (groupId: string, accountId: string) => ['group', groupId, 'accounts', accountId, 'usage'] as const,
@@ -42,6 +43,8 @@ export const queryKeys = {
   pushSubscriptions: ['push', 'subscriptions'] as const,
   // What an app asking to connect would get, by the request it sent: not group data either.
   oauthConsent: (request: string) => ['oauth', 'consent', request] as const,
+  // What an invite link invites to, for whoever opened it: not group data, since they may not be in it.
+  invitePreview: (token: string) => ['invite', token] as const,
 };
 
 export function startsWith(key: QueryKey, prefix: QueryKey): boolean {
