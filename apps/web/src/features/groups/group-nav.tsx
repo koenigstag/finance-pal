@@ -2,7 +2,7 @@ import { ChartPieIcon, PiggyBankIcon, ReceiptTextIcon, ShapesIcon, WalletIcon, t
 import { observer } from 'mobx-react-lite';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router';
-import { monthSearch } from '@/lib/page-month';
+import { monthSearch, periodSearch } from '@/lib/page-month';
 import { cn } from '@/lib/utils';
 import { useStores } from '@/stores/stores-context';
 
@@ -12,16 +12,18 @@ interface NavItem {
   icon: LucideIcon;
 }
 
-// Read inside an observer: the pages that go a month at a time open on the month last shown on one.
+// Read inside an observer: the pages that go a month at a time open on the month last shown on one,
+// and the transactions and the overview on whatever other period they were last on.
 function useNavItems(groupId: string): NavItem[] {
   const { t } = useTranslation();
-  const month = monthSearch(useStores().month.month);
+  const shared = useStores().month;
+  const period = periodSearch(shared.period, shared.month);
   return [
     { to: `/g/${groupId}/accounts`, label: t('nav.accounts'), icon: WalletIcon },
     { to: `/g/${groupId}/categories`, label: t('nav.categories'), icon: ShapesIcon },
-    { to: `/g/${groupId}/transactions${month}`, label: t('nav.transactions'), icon: ReceiptTextIcon },
-    { to: `/g/${groupId}/budget${month}`, label: t('nav.budget'), icon: PiggyBankIcon },
-    { to: `/g/${groupId}/overview${month}`, label: t('nav.overview'), icon: ChartPieIcon },
+    { to: `/g/${groupId}/transactions${period}`, label: t('nav.transactions'), icon: ReceiptTextIcon },
+    { to: `/g/${groupId}/budget${monthSearch(shared.month)}`, label: t('nav.budget'), icon: PiggyBankIcon },
+    { to: `/g/${groupId}/overview${period}`, label: t('nav.overview'), icon: ChartPieIcon },
   ];
 }
 

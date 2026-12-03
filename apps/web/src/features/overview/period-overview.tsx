@@ -13,11 +13,11 @@ import type { Category } from '@/features/categories/queries';
 import { buildBudgetView, type MonthBalance } from '@/features/budget/budget-model';
 import { useBudgets, useBudgetTotals } from '@/features/budget/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { toMonthParam } from '@/lib/dates';
+import { formatPeriod, periodHasDay, periodKey, type Period } from '@/features/period/period';
+import { todayInput } from '@/lib/dates';
 import { formatMoney, moneySign } from '@/lib/money';
 import { signColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
-import { DailyChart } from './daily-chart';
 import {
   buildOverview,
   foldRows,
@@ -28,15 +28,16 @@ import {
   type OverviewType,
   type OverviewViewInput,
 } from './overview-model';
+import { PeriodChart } from './period-chart';
 import { useOverviewDays } from './queries';
 
 // What a row can lead to: a category, or a debt. Money with no category has nowhere to go.
 export type SelectableSource = Exclude<OverviewSource, { kind: 'none' }>;
 
-interface MonthOverviewProps {
+interface PeriodOverviewProps {
   groupId: string;
-  // The first of the month this panel is about.
-  month: Date;
+  // The period this panel is about.
+  period: Period;
   type: OverviewType;
   categories: Category[];
   accounts: Account[];
@@ -50,12 +51,13 @@ interface MonthOverviewProps {
 }
 
 /**
- * One month of the overview, scrolling on its own: what was spent, or received, day by day, what
- * that comes to on average and in all, and how it divides between categories and debts.
+ * One period of the overview, scrolling on its own: what was spent, or received, day by day (or
+ * month by month, over a year), what that comes to on average and in all, and how it divides between
+ * categories and debts.
  */
-export function MonthOverview({
+export function PeriodOverview({
   groupId,
-  month,
+  period,
   type,
   categories,
   accounts,
@@ -63,25 +65,27 @@ export function MonthOverview({
   rate,
   onSelect,
   inert,
-}: MonthOverviewProps) {
+}: PeriodOverviewProps) {
   const { t, i18n } = useTranslation();
   const currencyCodes = useCurrencyCodes();
-  const monthKey = toMonthParam(month);
-  const days = useOverviewDays(groupId, monthKey);
-  const now = new Date();
+  const key = periodKey(period);
+  const days = useOverviewDays(groupId, period);
   // The start of today: the averages move on with the date, not with every render.
-  const today = startOfDay(now).getTime();
-  const isThisMonth = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
+  const today = startOfDay(new Date()).getTime();
+  const isThisMonth = period.kind === 'month' && periodHasDay(period, todayInput());
   // The balance row's forecast goes by the budget, which only the month under way needs.
+  const monthKey = period.kind === 'all' ? '' : period.from.slice(0, 7);
   const budgetLines = useBudgets(groupId, monthKey, isThisMonth);
   const budgetTotals = useBudgetTotals(groupId, monthKey, isThisMonth);
 
   const view = useMemo(
     () =>
       days.data && mainCurrencyId !== undefined
-        ? buildOverview({ days: days.data, month, now: new Date(today), categories, accounts, mainCurrencyId, rate })
+        ? buildOverview({ days: days.data, period, now: new Date(today), categories, accounts, mainCurrencyId, rate })
         : null,
-    [days.data, month, today, categories, accounts, mainCurrencyId, rate],
+    // The key stands for the period: a new object for the same days changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [days.data, key, today, categories, accounts, mainCurrencyId, rate],
   );
   const budget = useMemo(
     () =>
@@ -105,7 +109,9 @@ export function MonthOverview({
   const sources = useMemo(() => new Map(tab?.rows.map((row) => [row.key, row.source])), [tab]);
   const nameOf = (source: OverviewSource | undefined) =>
     source?.kind === 'category' ? source.category.name : source?.kind === 'debt' ? source.account.name : t('overview.noCategory');
-  const monthName = new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(month);
+  const periodName = formatPeriod(period, i18n.language, t('period.allTime'));
+  // The averages say little of a single day, and the week's is what a week adds up to anyway.
+  const averages = period.kind === 'day' ? [] : period.kind === 'week' ? (['perDay'] as const) : (['perDay', 'perWeek'] as const);
 
   return (
     <div inert={inert} className={cn('w-full shrink-0 overflow-y-auto px-2 scrollbar-none', PAGE_BOTTOM_SPACE)}>
@@ -128,25 +134,26 @@ export function MonthOverview({
             </Empty>
           ) : (
             <>
-              <DailyChart
-                // A day picked on one tab means nothing on the other.
+              <PeriodChart
+                // A column picked on one tab means nothing on the other.
                 key={type}
-                days={tab.days}
-                month={month}
-                today={isThisMonth ? now.getDate() : null}
+                columns={tab.columns}
+                unit={view.unit}
+                today={view.todayColumn}
                 colorOf={(key) => {
                   const source = sources.get(key);
                   return source ? sourceColor(source) : NEUTRAL_COLOR;
                 }}
                 nameOf={(key) => nameOf(sources.get(key))}
                 money={money}
-                label={t(`overview.chartLabel.${type}`, { month: monthName })}
+                label={t(`overview.chartLabel.${type}.${view.unit}`, { period: periodName })}
               />
               {/* Each as wide as its figure needs, which never wraps: one too wide for the row moves under it. */}
               <dl className="flex flex-wrap gap-2">
-                <Stat label={t('overview.perDay')} value={tab.perDay === null ? '—' : money(tab.perDay)} />
-                <Stat label={t('overview.perWeek')} value={tab.perWeek === null ? '—' : money(tab.perWeek)} />
-                <Stat label={t('overview.month')} value={money(tab.total)} />
+                {averages.map((average) => (
+                  <Stat key={average} label={t(`overview.${average}`)} value={tab[average] === null ? '—' : money(tab[average])} />
+                ))}
+                <Stat label={t(`overview.total.${period.kind}`)} value={money(tab.total)} />
               </dl>
               <Rows rows={tab.rows} money={money} nameOf={nameOf} onSelect={onSelect} />
             </>

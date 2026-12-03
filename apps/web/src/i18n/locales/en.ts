@@ -448,13 +448,28 @@ export const en = {
       allAccounts: 'All accounts',
       allTypes: 'All types',
       allCategories: 'All categories',
-      previousMonth: 'Previous month',
-      nextMonth: 'Next month',
     },
     empty: {
       title: 'No transactions',
-      description: 'Nothing matches this month and these filters.',
+      description: 'Nothing matches this period and these filters.',
     },
+  },
+  // The period the transactions and the overview are on: its name between the arrows, the arrows
+  // themselves, and the menu behind the name.
+  period: {
+    title: 'Period',
+    open: 'Period: {{period}}. Choose another',
+    previous: 'Previous period',
+    next: 'Next period',
+    allTime: 'All time',
+    chooseRange: 'Choose dates',
+    chooseDay: 'Choose a day',
+    week: 'Week',
+    today: 'Today',
+    month: 'Month',
+    year: 'Year',
+    pickFirst: 'Tap the first day',
+    pickLast: 'Now tap the last day',
   },
   onboarding: {
     title: 'Welcome',
@@ -820,20 +835,34 @@ export const en = {
   },
   overview: {
     title: 'Overview',
-    previousMonth: 'Previous month',
-    nextMonth: 'Next month',
     tabs: {
       expense: 'Expenses',
       income: 'Income',
     },
+    // What a column of the chart stands for: a day, or a month or a year over a longer period.
     chartLabel: {
-      expense: 'Expenses by day, {{month}}',
-      income: 'Income by day, {{month}}',
+      expense: {
+        day: 'Expenses by day, {{period}}',
+        month: 'Expenses by month, {{period}}',
+        year: 'Expenses by year, {{period}}',
+      },
+      income: {
+        day: 'Income by day, {{period}}',
+        month: 'Income by month, {{period}}',
+        year: 'Income by year, {{period}}',
+      },
     },
-    // Under the chart: the averages, over the days of the month so far, and what the month adds up to.
+    // Under the chart: the averages, over the days of the period so far, and what the period adds up to.
     perDay: 'Per day',
     perWeek: 'Per week',
-    month: 'This month',
+    total: {
+      all: 'All time',
+      day: 'For the day',
+      week: 'For the week',
+      month: 'For the month',
+      year: 'For the year',
+      range: 'For the period',
+    },
     // Above the chart, this month only: what the accounts in the total held as it began, and will as it
     // ends should the rest of the budget go to plan.
     balance: {
@@ -849,15 +878,15 @@ export const en = {
     dayMore: 'and {{count}} more',
     missingRates: 'No exchange rate for {{codes}}, so amounts in it are left out. Rates can be set in Settings.',
     empty: {
-      expense: 'Nothing spent this month',
-      income: 'Nothing received this month',
+      expense: 'Nothing spent in this period',
+      income: 'Nothing received in this period',
       description: 'Only what has already happened counts: a planned transaction shows up here once its day comes.',
     },
     // The month as one Sankey chart: income on the left, through what it all comes to, out to the expenses.
     flow: {
       open: 'Flow',
       title: 'Money flow',
-      chartLabel: 'Where the money came from and where it went, {{month}}',
+      chartLabel: 'Where the money came from and where it went, {{period}}',
       // The middle column: the income, or the expenses when they were larger.
       total: 'Total',
       // What the income left once the expenses were paid.
@@ -868,7 +897,7 @@ export const en = {
       shareOfExpense: '{{percent}} of expenses',
       hint: 'Tap a flow to see it on its own.',
       transactions: 'Transactions',
-      empty: 'Nothing came in or went out this month',
+      empty: 'Nothing came in or went out in this period',
     },
   },
   budget: {

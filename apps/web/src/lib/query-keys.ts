@@ -32,9 +32,10 @@ export const queryKeys = {
   budgetTotals: (groupId: string, month: string) => ['group', groupId, 'budgets', month, 'totals'] as const,
   // The months a budget can be copied from.
   budgetMonths: (groupId: string) => ['group', groupId, 'budgets', 'months'] as const,
-  // What was spent and received each day of a month, which money moving changes as the budget's totals.
+  // What was spent and received each day of a period (by its periodKey: '2026-10', '2026', 'all'…),
+  // which money moving changes as the budget's totals.
   overview: (groupId: string) => ['group', groupId, 'overview'] as const,
-  overviewDays: (groupId: string, month: string) => ['group', groupId, 'overview', month, 'days'] as const,
+  overviewDays: (groupId: string, period: string) => ['group', groupId, 'overview', period, 'days'] as const,
   // Not group data: a device is registered by a person, for every group they are in.
   pushPublicKey: ['push', 'public-key'] as const,
   pushDevice: ['push', 'device'] as const,

@@ -7,7 +7,7 @@ import { useElementSize } from '@/lib/use-element-size';
 import { cn } from '@/lib/utils';
 import { TOTAL_ID, type FlowGraph, type FlowNode } from './flow-model';
 import { sourceColor, type OverviewSource } from './overview-model';
-import type { SelectableSource } from './month-overview';
+import type { SelectableSource } from './period-overview';
 
 const NODE_WIDTH = 12;
 // Room above the plot for the middle column's name and amount, over its bar.

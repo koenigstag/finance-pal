@@ -11,13 +11,12 @@ import { Spinner } from '@/components/ui/spinner';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { toMonthParam } from '@/lib/dates';
+import { formatPeriod, periodKey, type Period } from '@/features/period/period';
 import { formatMoney, moneySign } from '@/lib/money';
 import { signColor } from '@/lib/money-colors';
-import { capitalizeFirst } from '@/lib/text';
 import { FlowChart } from './flow-chart';
 import { buildFlow } from './flow-model';
-import { Stat, type SelectableSource } from './month-overview';
+import { Stat, type SelectableSource } from './period-overview';
 import { buildOverview, type OverviewViewInput } from './overview-model';
 import { useOverviewDays } from './queries';
 
@@ -25,8 +24,8 @@ interface FlowDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   groupId: string;
-  // The first of the month the overview is on.
-  month: Date;
+  // The period the overview is on.
+  period: Period;
   categories: Category[];
   accounts: Account[];
   mainCurrencyId: number | undefined;
@@ -35,12 +34,12 @@ interface FlowDialogProps {
 }
 
 /**
- * The overview's month as one flow, from what came in to what went out: full screen on phones, a
+ * The overview's period as one flow, from what came in to what went out: full screen on phones, a
  * wide dialog from sm up. Back closes it, onto the overview where it was opened.
  */
-export function FlowDialog({ open, onOpenChange, month, ...props }: FlowDialogProps) {
+export function FlowDialog({ open, onOpenChange, period, ...props }: FlowDialogProps) {
   const { t, i18n } = useTranslation();
-  const monthName = capitalizeFirst(new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(month), i18n.language);
+  const periodName = formatPeriod(period, i18n.language, t('period.allTime'));
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -55,11 +54,11 @@ export function FlowDialog({ open, onOpenChange, month, ...props }: FlowDialogPr
             </Button>
             <div className="min-w-0 flex-1 text-left">
               <DialogTitle className="truncate">{t('overview.flow.title')}</DialogTitle>
-              <DialogDescription className="truncate">{monthName}</DialogDescription>
+              <DialogDescription className="truncate">{periodName}</DialogDescription>
             </div>
           </div>
         </DialogHeader>
-        <FlowBody month={month} monthName={monthName} {...props} />
+        <FlowBody period={period} periodName={periodName} {...props} />
       </DialogContent>
     </Dialog>
   );
@@ -67,25 +66,28 @@ export function FlowDialog({ open, onOpenChange, month, ...props }: FlowDialogPr
 
 function FlowBody({
   groupId,
-  month,
-  monthName,
+  period,
+  periodName,
   categories,
   accounts,
   mainCurrencyId,
   rate,
   onSelect,
-}: Omit<FlowDialogProps, 'open' | 'onOpenChange'> & { monthName: string }) {
+}: Omit<FlowDialogProps, 'open' | 'onOpenChange'> & { periodName: string }) {
   const { t, i18n } = useTranslation();
   const currencyCodes = useCurrencyCodes();
-  // The overview has the month already: this is the same query, answered from what it holds.
-  const days = useOverviewDays(groupId, toMonthParam(month));
+  // The overview has the period already: this is the same query, answered from what it holds.
+  const days = useOverviewDays(groupId, period);
+  const key = periodKey(period);
   const today = startOfDay(new Date()).getTime();
   const view = useMemo(
     () =>
       days.data && mainCurrencyId !== undefined
-        ? buildOverview({ days: days.data, month, now: new Date(today), categories, accounts, mainCurrencyId, rate })
+        ? buildOverview({ days: days.data, period, now: new Date(today), categories, accounts, mainCurrencyId, rate })
         : null,
-    [days.data, month, today, categories, accounts, mainCurrencyId, rate],
+    // The key stands for the period: a new object for the same days changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [days.data, key, today, categories, accounts, mainCurrencyId, rate],
   );
   const graph = useMemo(() => (view ? buildFlow(view) : null), [view]);
   const money = (amount: string) =>
@@ -122,7 +124,7 @@ function FlowBody({
           </EmptyHeader>
         </Empty>
       ) : (
-        <FlowChart graph={graph} money={money} label={t('overview.flow.chartLabel', { month: monthName })} onSelect={onSelect} />
+        <FlowChart graph={graph} money={money} label={t('overview.flow.chartLabel', { period: periodName })} onSelect={onSelect} />
       )}
       {view.missingCurrencyIds.length > 0 && (
         <Alert className="shrink-0">
