@@ -12,7 +12,7 @@ const DAY_FORMAT = 'yyyy-MM-dd';
 const GRID_DAYS = 42;
 
 interface MonthCalendarProps {
-  // The chosen day, yyyy-MM-dd.
+  // The chosen day, yyyy-MM-dd; with a range, the month the calendar opens on.
   value: string;
   onChange: (day: string) => void;
   // 0 = Sunday … 6 = Saturday, as the profile keeps it.
@@ -21,10 +21,14 @@ interface MonthCalendarProps {
   min?: string;
   locale: string;
   labels: { previousMonth: string; nextMonth: string };
+  // A run of days chosen in place of the one day, both ends included, yyyy-MM-dd: the ends are
+  // marked as a chosen day is and the days between them more faintly. Taps still hand over a day
+  // at a time, for the caller to make the range of.
+  range?: { from: string; to: string };
 }
 
 /** A month of days to pick one from, with the months before and after a tap — or a swipe — away. */
-export function MonthCalendar({ value, onChange, weekStartsOn, min, locale, labels }: MonthCalendarProps) {
+export function MonthCalendar({ value, onChange, weekStartsOn, min, locale, labels, range }: MonthCalendarProps) {
   const [month, setMonth] = useState(() => startOfMonth(parse(value, DAY_FORMAT, new Date())));
   const goToMonth = (delta: number) => setMonth((current) => addMonths(current, delta));
   // The same gesture as on the transactions list: left for the month before, right for the one
@@ -65,7 +69,8 @@ export function MonthCalendar({ value, onChange, weekStartsOn, min, locale, labe
         ))}
         {days.map((day) => {
           const key = format(day, DAY_FORMAT);
-          const selected = key === value;
+          const selected = range ? key === range.from || key === range.to : key === value;
+          const between = !!range && range.from < key && key < range.to;
           const disabled = min !== undefined && key < min;
           return (
             <button
@@ -80,7 +85,7 @@ export function MonthCalendar({ value, onChange, weekStartsOn, min, locale, labe
                 // The neighbouring months' days fill the grid, quieter.
                 !isSameMonth(day, month) && 'text-muted-foreground/60',
                 key === today && !selected && 'font-semibold text-primary ring-1 ring-primary/40',
-                selected ? 'bg-primary font-medium text-primary-foreground' : 'hover:bg-muted',
+                selected ? 'bg-primary font-medium text-primary-foreground' : between ? 'bg-primary/15 hover:bg-primary/25' : 'hover:bg-muted',
                 disabled && 'pointer-events-none opacity-30',
               )}
             >

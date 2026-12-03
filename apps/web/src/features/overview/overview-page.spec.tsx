@@ -128,6 +128,10 @@ const renderPage = (entry: string, stores = new RootStore()) => {
   for (const month of ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']) {
     queryClient.setQueryData(queryKeys.overviewDays(groupId, month), month === '2026-10' ? october : []);
   }
+  // The year October is in, and the ones either side of it.
+  for (const year of ['2025', '2026', '2027']) {
+    queryClient.setQueryData(queryKeys.overviewDays(groupId, year), year === '2026' ? october : []);
+  }
   const group = { id: groupId, name: 'Home', ownerId: 'u1', archivedAt: null, role: 'owner' as const };
   const scope = { group, ability: defineAbilityFor({ role: 'owner', archived: false }) };
 
@@ -268,7 +272,7 @@ describe('OverviewPage', () => {
   it('says so for a month with nothing in it', () => {
     renderPage(`/g/${groupId}/overview?month=2026-11`);
 
-    expect(screen.getAllByText('Nothing spent this month').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Nothing spent in this period').length).toBeGreaterThan(0);
   });
 
   it('opens on the month another page was last on, and passes its own on', async () => {
@@ -278,8 +282,39 @@ describe('OverviewPage', () => {
     expect(screen.getByText('November 2026')).toBeTruthy();
 
     // The strip eases over to the month before, then the page moves to it.
-    fireEvent.click(screen.getByRole('button', { name: 'Previous month' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Previous period' }));
     await vi.waitFor(() => expect(stores.month.month).toBe('2026-10'));
     expect(screen.getByText('October 2026')).toBeTruthy();
+  });
+
+  it('shows a year a month to a column, with what it adds up to', () => {
+    renderPage(`/g/${groupId}/overview?period=2026`);
+
+    expect(screen.getByRole('button', { name: 'Period: 2026. Choose another' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Expenses by month, 2026' })).toBeTruthy();
+    expect(screen.getByText('For the year').parentElement?.textContent).toContain('₴1,230.00');
+    // 1 230 over the 285 days of the year so far.
+    expect(screen.getByText('Per day').parentElement?.textContent).toContain('₴4.32');
+    // The budget's forecast is the month under way's, not the year's.
+    expect(screen.queryByText('Forecast')).toBeNull();
+  });
+
+  it('switches to another period from the menu behind its name, and shares it with the transactions', () => {
+    const stores = new RootStore();
+    renderPage(`/g/${groupId}/overview?month=2026-10`, stores);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Period: October 2026. Choose another' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Year/ }));
+
+    expect(screen.getByRole('button', { name: 'Period: 2026. Choose another' })).toBeTruthy();
+    // What the transactions tab leads to.
+    expect(stores.month.period).toBe('2026');
+  });
+
+  it("leads from a category to the period's transactions in it", () => {
+    renderPage(`/g/${groupId}/overview?period=2026`);
+
+    fireEvent.click(screen.getByRole('button', { name: /Groceries/ }));
+    expect(screen.getByTestId('location').textContent).toBe(`/g/${groupId}/transactions?period=2026&category=groceries`);
   });
 });

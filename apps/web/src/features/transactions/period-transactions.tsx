@@ -8,17 +8,17 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/
 import { Spinner } from '@/components/ui/spinner';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
-import { monthRange, parseMonthParam, toMonthParam } from '@/lib/dates';
 import { cn } from '@/lib/utils';
 import { useTransactionPages, type RecurringRule, type Transaction, type TransactionFilters } from './queries';
+import { periodBounds, periodKey, type Period } from '@/features/period/period';
 import { TransactionList } from './transaction-list';
 import { useTodayAnchor } from './use-today-anchor';
 
-interface MonthTransactionsProps {
+interface PeriodTransactionsProps {
   groupId: string;
-  // The first of the month this panel is about.
-  month: Date;
-  // Everything the page filters by apart from the month, which is this panel's own.
+  // The period this panel is about.
+  period: Period;
+  // Everything the page filters by apart from the period, which is this panel's own.
   accountId?: string;
   categoryId?: string;
   type?: TransactionFilters['type'];
@@ -33,17 +33,17 @@ interface MonthTransactionsProps {
 }
 
 /**
- * One month of the ledger, scrolling on its own.
+ * One period of the ledger — a month, a day, a year, all of it — scrolling on its own.
  *
- * Three of these sit side by side on the transactions page — the month on screen and the ones
- * either side of it — so a swipe reveals a month that has already loaded and found its place,
+ * Three of these sit side by side on the transactions page — the period on screen and the ones
+ * either side of it — so a swipe reveals one that has already loaded and found its place,
  * rather than an empty panel that starts fetching when it comes into view. Each keeps its own
  * scroll position, its own pages of history and its own anchor on today — and finds its scroll
  * position again after leaving the page for another tab, while its pages are still loaded.
  */
-export function MonthTransactions({
+export function PeriodTransactions({
   groupId,
-  month,
+  period,
   accountId,
   categoryId,
   type,
@@ -53,19 +53,21 @@ export function MonthTransactions({
   rules,
   onSelect,
   inert,
-}: MonthTransactionsProps) {
+}: PeriodTransactionsProps) {
   const { t } = useTranslation();
-  const monthKey = toMonthParam(month);
+  const key = periodKey(period);
   const filters = useMemo<TransactionFilters>(
-    () => ({ ...monthRange(parseMonthParam(monthKey)), accountId, categoryId, type, search: search || undefined }),
-    [monthKey, accountId, categoryId, type, search],
+    () => ({ ...periodBounds(period), accountId, categoryId, type, search: search || undefined }),
+    // The key stands for the period: a new object for the same days asks for nothing new.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [key, accountId, categoryId, type, search],
   );
   const pages = useTransactionPages(groupId, filters);
   const loaded = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);
-  // A month still to come reads forwards — the next thing due first — while this month and the
-  // ones behind it read backwards, from what happened last. The API always answers newest first.
-  const upcomingMonth = new Date(monthRange(month).dateFrom) > new Date();
-  const transactions = useMemo(() => (upcomingMonth ? [...loaded].reverse() : loaded), [loaded, upcomingMonth]);
+  // A period still to come reads forwards — the next thing due first — while one going on now and
+  // the ones behind it read backwards, from what happened last. The API always answers newest first.
+  const upcoming = filters.dateFrom !== undefined && new Date(filters.dateFrom) > new Date();
+  const transactions = useMemo(() => (upcoming ? [...loaded].reverse() : loaded), [loaded, upcoming]);
   const scrollerRef = useRef<HTMLDivElement>(null);
   // The panel opens on the separator before what already happened; planned transactions wait
   // above it, a scroll up. Nothing outside this panel moves with it. Back from another tab, it

@@ -3,6 +3,7 @@ import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { MONEY_HEX } from '@/lib/money-colors';
 import { buildFlow, TOTAL_ID, type FlowGraph } from './flow-model';
+import { monthPeriod } from '@/features/period/period';
 import { buildOverview, NEUTRAL_COLOR } from './overview-model';
 import type { OverviewDays } from './queries';
 
@@ -66,7 +67,7 @@ const flowOf = (days: OverviewDays, limit?: number): FlowGraph =>
   buildFlow(
     buildOverview({
       days,
-      month: new Date(2026, 9, 1),
+      period: monthPeriod('2026-10-01'),
       now: new Date(2026, 9, 12, 15),
       categories,
       accounts: [loan],

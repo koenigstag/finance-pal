@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
+import { ALL_TIME, dayPeriod, monthPeriod, weekPeriod, yearPeriod, type Period } from '@/features/period/period';
 import { buildOverview, foldRows, NEUTRAL_COLOR, sourceColor, type OverviewRow, type OverviewViewInput } from './overview-model';
 import type { OverviewDays } from './queries';
 
@@ -56,9 +57,9 @@ const entry = (
   { type = 'expense', categoryId = null, accountId = null, currencyId = UAH }: Partial<OverviewDays[number]> = {},
 ): OverviewDays[number] => ({ day: `2026-10-${day}`, type, categoryId, accountId, currencyId, amount });
 
-const input = (days: OverviewDays, now = new Date(2026, 9, 12, 15)): OverviewViewInput => ({
+const input = (days: OverviewDays, now = new Date(2026, 9, 12, 15), period: Period = monthPeriod('2026-10-01')): OverviewViewInput => ({
   days,
-  month: new Date(2026, 9, 1),
+  period,
   now,
   categories,
   accounts: [loan],
@@ -87,7 +88,7 @@ describe('buildOverview', () => {
     expect(view.income.rows.map((row) => row.key)).toEqual(['category:salary']);
   });
 
-  it('lays out every day of the month, each split in the order of the rows', () => {
+  it('lays out a column for every day of the month, each split in the order of the rows', () => {
     const view = buildOverview(
       input([
         entry('03', '100.00', { categoryId: 'cafe' }),
@@ -95,10 +96,17 @@ describe('buildOverview', () => {
         entry('01', '300.00', { categoryId: 'groceries' }),
       ]),
     );
-    expect(view.expense.days).toHaveLength(31);
-    expect(view.expense.days[0]).toEqual({ day: 1, total: '300.00', parts: [{ key: 'category:groceries', amount: '300.00' }] });
-    expect(view.expense.days[1]).toEqual({ day: 2, total: '0.00', parts: [] });
-    expect(view.expense.days[2].parts).toEqual([
+    expect(view.unit).toBe('day');
+    expect(view.todayColumn).toBe(12);
+    expect(view.expense.columns).toHaveLength(31);
+    expect(view.expense.columns[0]).toEqual({
+      index: 1,
+      start: '2026-10-01',
+      total: '300.00',
+      parts: [{ key: 'category:groceries', amount: '300.00' }],
+    });
+    expect(view.expense.columns[1]).toEqual({ index: 2, start: '2026-10-02', total: '0.00', parts: [] });
+    expect(view.expense.columns[2].parts).toEqual([
       { key: 'category:groceries', amount: '200.00' },
       { key: 'category:cafe', amount: '100.00' },
     ]);
@@ -138,7 +146,75 @@ describe('buildOverview', () => {
   it('is empty for a month with nothing in it', () => {
     const view = buildOverview(input([]));
     expect(view.expense).toMatchObject({ total: '0.00', rows: [], perDay: '0.00', perWeek: '0.00' });
-    expect(view.expense.days.every((day) => day.parts.length === 0)).toBe(true);
+    expect(view.expense.columns.every((column) => column.parts.length === 0)).toBe(true);
+  });
+
+  it('lays a year out a month to a column, with the averages over its days so far', () => {
+    const view = buildOverview(
+      input(
+        [
+          { ...entry('05', '300.00', { categoryId: 'groceries' }), day: '2026-02-05' },
+          { ...entry('12', '500.00', { categoryId: 'groceries' }), day: '2026-10-12' },
+        ],
+        new Date(2026, 9, 12, 15),
+        yearPeriod('2026-10-12'),
+      ),
+    );
+    expect(view.unit).toBe('month');
+    expect(view.todayColumn).toBe(10);
+    expect(view.expense.columns.map((column) => [column.start, column.total])).toEqual([
+      ['2026-01-01', '0.00'],
+      ['2026-02-01', '300.00'],
+      ...['03', '04', '05', '06', '07', '08', '09'].map((month) => [`2026-${month}-01`, '0.00']),
+      ['2026-10-01', '500.00'],
+      ['2026-11-01', '0.00'],
+      ['2026-12-01', '0.00'],
+    ]);
+    expect(view.expense.total).toBe('800.00');
+    // 2026-10-12 is the 285th day of the year.
+    expect(view.expense.perDay).toBe((800 / 285).toFixed(2));
+  });
+
+  it('lays a week out a day to a column, and a single day as one', () => {
+    const week = buildOverview(input([entry('07', '70.00')], undefined, weekPeriod('2026-10-07', 1)));
+    expect(week.expense.columns.map((column) => column.start)).toEqual([
+      '2026-10-05',
+      '2026-10-06',
+      '2026-10-07',
+      '2026-10-08',
+      '2026-10-09',
+      '2026-10-10',
+      '2026-10-11',
+    ]);
+    // A week gone by: all seven days count.
+    expect(week.expense.perDay).toBe('10.00');
+
+    const day = buildOverview(input([entry('07', '70.00'), entry('08', '5.00')], undefined, dayPeriod('2026-10-07')));
+    expect(day.expense.columns).toHaveLength(1);
+    expect(day.expense.total).toBe('70.00');
+  });
+
+  it('runs all time from the first day anything happened to today, a year to a column once it is long', () => {
+    const days = [
+      { ...entry('01', '100.00'), day: '2021-03-01' },
+      { ...entry('01', '200.00'), day: '2026-10-01' },
+    ];
+    const view = buildOverview(input(days, undefined, ALL_TIME));
+    expect(view.unit).toBe('year');
+    expect(view.expense.columns.map((column) => [column.start, column.total])).toEqual([
+      ['2021-01-01', '100.00'],
+      ['2022-01-01', '0.00'],
+      ['2023-01-01', '0.00'],
+      ['2024-01-01', '0.00'],
+      ['2025-01-01', '0.00'],
+      ['2026-01-01', '200.00'],
+    ]);
+    expect(view.todayColumn).toBe(6);
+
+    const short = buildOverview(input([entry('01', '100.00')], undefined, ALL_TIME));
+    // From the 1st to today, the 12th.
+    expect(short.unit).toBe('day');
+    expect(short.expense.columns).toHaveLength(12);
   });
 });
 
