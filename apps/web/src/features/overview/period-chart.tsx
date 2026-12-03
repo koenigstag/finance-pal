@@ -9,7 +9,9 @@ import type { OverviewColumn, OverviewUnit } from './overview-model';
 const PLOT_HEIGHT = 160;
 const PLOT_TOP = 8;
 const AXIS_HEIGHT = 20;
-const HEIGHT = PLOT_TOP + PLOT_HEIGHT + AXIS_HEIGHT;
+// All of it, which the pie beside it in the overview matches, so switching between the two moves
+// nothing under them.
+export const CHART_HEIGHT = PLOT_TOP + PLOT_HEIGHT + AXIS_HEIGHT;
 // Bars stay thin however wide the window: what the slot has left over is air.
 const MAX_BAR_WIDTH = 24;
 // Rounded where the data ends, square on the baseline.
@@ -51,7 +53,7 @@ export function PeriodChart({ columns, unit, today, colorOf, nameOf, money, labe
   const { i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   // A guess until it's measured, and in tests, which lay nothing out.
-  const { width } = useElementSize(ref, { width: 320, height: HEIGHT });
+  const { width } = useElementSize(ref, { width: 320, height: CHART_HEIGHT });
   // An id SVG's url(#…) can name as it is.
   const clipPrefix = `bars${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   // A mouse points; a finger picks, and picks again to let go.
@@ -83,7 +85,7 @@ export function PeriodChart({ columns, unit, today, colorOf, nameOf, money, labe
 
   return (
     <div ref={ref} className="relative" onPointerLeave={() => setHovered(null)}>
-      <svg role="img" aria-label={label} width={width} height={HEIGHT} className="block overflow-visible select-none">
+      <svg role="img" aria-label={label} width={width} height={CHART_HEIGHT} className="block overflow-visible select-none">
         {ticks.map((tick, index) => {
           const y = Math.round(baseline - scale(tick)) + 0.5;
           return (

@@ -14,6 +14,7 @@ import { PeriodSwitcher } from '@/features/period/period-switcher';
 import { usePagePeriod } from '@/features/period/use-page-period';
 import { useProfile } from '@/features/profile/queries';
 import { FlowDialog } from './flow-dialog';
+import { readOverviewChart, writeOverviewChart, type OverviewChart } from './overview-chart';
 import { OVERVIEW_TYPES, type OverviewType, type OverviewViewInput } from './overview-model';
 import { PeriodOverview, type SelectableSource } from './period-overview';
 
@@ -50,6 +51,13 @@ export function OverviewPage() {
       },
       { replace: true },
     );
+
+  // The columns or the pie, on every period alike, and the one the page opens on next time.
+  const [chart, setChart] = useState<OverviewChart>(readOverviewChart);
+  const changeChart = (next: OverviewChart) => {
+    setChart(next);
+    writeOverviewChart(next);
+  };
 
   // The period as one flow, from what came in to what went out, over the page.
   const [flowOpen, setFlowOpen] = useState(false);
@@ -100,6 +108,8 @@ export function OverviewPage() {
                   groupId={group.id}
                   period={panelPeriod}
                   type={type}
+                  chart={chart}
+                  onChartChange={changeChart}
                   categories={categories.data ?? []}
                   accounts={accounts.data ?? []}
                   mainCurrencyId={profile.data?.mainCurrencyId}

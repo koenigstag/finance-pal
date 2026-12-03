@@ -852,6 +852,21 @@ export const en = {
         year: 'Income by year, {{period}}',
       },
     },
+    // The same money as a ring, a segment per category or debt.
+    pieLabel: {
+      expense: 'Expenses by category, {{period}}',
+      income: 'Income by category, {{period}}',
+    },
+    // Under the chart, the switch between the two: the columns, named for what each stands for, and the ring.
+    chart: {
+      label: 'Chart',
+      columns: {
+        day: 'Days',
+        month: 'Months',
+        year: 'Years',
+      },
+      pie: 'Categories',
+    },
     // Under the chart: the averages, over the days of the period so far, and what the period adds up to.
     perDay: 'Per day',
     perWeek: 'Per week',
@@ -874,6 +889,8 @@ export const en = {
     noCategory: 'No category',
     // Under a debt account's name, which is in the list for what was lent, borrowed or paid back.
     debt: 'Debt',
+    // On a segment of the ring once it's tapped: the way to the transactions behind it.
+    transactions: 'Transactions',
     // At the end of a day's breakdown, for what didn't fit.
     dayMore: 'and {{count}} more',
     missingRates: 'No exchange rate for {{codes}}, so amounts in it are left out. Rates can be set in Settings.',
