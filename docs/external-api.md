@@ -50,8 +50,9 @@ Nothing is ever deleted through this API's routes, and budgets have none: those 
 [MCP endpoint](mcp.md)'s tools, where AI assistants work with a group through the same keys, or
 with one they get by signing in.
 
-Recording transactions from notifications needs `transactions:create` only. Accounts and
-categories can be named without reading them.
+Recording transactions from notifications needs `transactions:create` only, including when a
+notification is recorded onto a payment already in the app (see below). Accounts and categories
+can be named without reading them.
 
 ## Requests
 
@@ -229,6 +230,20 @@ that can't escape a notification's quotes and line breaks into JSON.
   **Category rules**. A rule pairs a piece of text with a category. The rule whose text is in the
   shop's name decides, ignoring case, and the longest such text wins when several are. With no
   rule that fits, the transaction has no category.
+- A payment already in the app isn't recorded a second time. When exactly one transaction on the
+  account fits it, the notification is recorded onto that one instead:
+  - **planned**: a series' payment or one planned ahead, due up to 3 days later, or for a series up
+    to 7 days earlier (a bill paid late), for an amount within 10% of the planned one;
+  - **entered by hand**: up to a day before, for exactly the amount.
+
+  It has to be the same type, expense or income, not filed under a different category from the
+  one the rules give the payment, and not itself recorded from a notification. When several fit,
+  the one for exactly the amount is taken if only one is; otherwise the payment is recorded on
+  its own, as it would be with nothing to match. The transaction takes the amount the bank
+  charged; a planned one is dated now, as **Add now** does in the app, and a series moves on to
+  its next payment. What someone filed it under or wrote in its note stays, and a category or a
+  note it lacks comes from the notification. The response is that transaction, and the
+  notification sent again finds it, as any repeat does.
 
 | Status | Means                                                                                         |
 | ------ | --------------------------------------------------------------------------------------------- |

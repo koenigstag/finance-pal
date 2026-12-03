@@ -13,7 +13,7 @@ const apiKey = { id: 'key-1', userId: 'user-1', groupId: 'group-1', scopes: ['tr
 const card: ReceivingAccountLike = { id: 'card', archived: false, currencyId: 1, notificationBank: 'abank' };
 
 function serviceWith(accounts: ReceivingAccountLike[] = [card], rules: RuleLike[] = [], categories: RuleCategoryLike[] = []) {
-  const create = jest.fn().mockResolvedValue({ transaction: { id: 'transaction-1' }, replayed: false });
+  const create = jest.fn().mockResolvedValue({ transaction: { id: 'transaction-1' }, replayed: false, settled: false });
   const lookup = {
     accountsOf: jest.fn().mockResolvedValue(accounts),
     categoryRulesOf: jest.fn().mockResolvedValue(rules),
@@ -48,7 +48,22 @@ describe('ExternalNotificationsService', () => {
       apiKey,
       { type: 'expense', amount: '125.50', accountId: 'card', note: 'Сільпо' },
       notificationKey('abank', 'Покупка 125,50 UAH Сільпо'),
+      { settle: true },
     );
+  });
+
+  it('logs which transaction already in the app took the payment, without the text', async () => {
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '12000.00', currency: 'UAH', counterparty: 'ОСББ' });
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
+    const { service, create } = serviceWith();
+    create.mockResolvedValue({ transaction: { id: 'rent' }, replayed: false, settled: true });
+
+    const result = await service.forward(apiKey, { type: 'abank', text: '-12 000.00 ₴ ОСББ' });
+
+    expect(result).toEqual({ recorded: true, transaction: { id: 'rent' }, replayed: false });
+    expect(log).toHaveBeenCalledWith('Recorded abank notification (key key-1) onto transaction rent, already in the app');
+    expect(log.mock.calls.flat().join(' ')).not.toContain('ОСББ');
+    log.mockRestore();
   });
 
   it("files the payment by the group's category rules, going by the shop's name", async () => {

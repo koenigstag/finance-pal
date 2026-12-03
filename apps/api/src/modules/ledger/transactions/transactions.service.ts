@@ -417,6 +417,58 @@ export class TransactionsService {
     return { transaction, tagIds };
   }
 
+  /**
+   * Records a payment a bank reports onto the transaction already in the app for it, rather than
+   * as a second one: what was paid, as the bank says, and the request's idempotency key, so the
+   * same notification arriving again finds this transaction as it would one it had recorded. A plan
+   * is dated `at`, which makes it count, as Add now does — and a series' planned occurrence moves
+   * the series on to its next; what has already happened keeps its date.
+   *
+   * The group hears of a plan that has now happened as of any payment just recorded. What had
+   * happened already was announced then, by the scheduler or when it was entered.
+   */
+  @Transactional()
+  async settle(
+    userId: string,
+    groupId: string,
+    transactionId: string,
+    payment: { at: Date; amount: string; categoryId: string | null; subcategoryId: string | null; note: string | null },
+    idempotency: TransactionIdempotency,
+  ): Promise<{ transaction: Transaction; tagIds: string[] }> {
+    const { groupName } = await this.authorize(userId, groupId, 'update', 'Transaction');
+    const existing = await this.findOrFail(groupId, transactionId);
+    const planned = existing.date.getTime() > payment.at.getTime();
+
+    await this.update(userId, groupId, transactionId, {
+      amount: payment.amount,
+      // What the bank charged, typed: no longer worked out from the balance.
+      percentage: null,
+      roundBalanceTo: null,
+      ...(planned && { date: payment.at.toISOString() }),
+      // What someone filed it under, or called it, stays; the bank's only fills in what's missing.
+      ...(existing.categoryId === null &&
+        payment.categoryId !== null && { categoryId: payment.categoryId, subcategoryId: payment.subcategoryId }),
+      ...(existing.note === null && payment.note !== null && { note: payment.note }),
+    });
+    await this.transactions.update(
+      { id: transactionId, groupId },
+      { idempotencyKey: idempotency.key, idempotencyFingerprint: idempotency.fingerprint },
+    );
+
+    const transaction = await this.findOrFail(groupId, transactionId);
+    if (planned && transaction.date.getTime() <= Date.now()) {
+      await this.push.transactionRecorded({
+        groupId,
+        groupName,
+        actorUserId: userId,
+        type: transaction.type,
+        amount: transaction.amount,
+        currencyId: transaction.currencyId,
+      });
+    }
+    return { transaction, tagIds: (await this.loadTagIds([transactionId])).get(transactionId) ?? [] };
+  }
+
   @Transactional()
   async remove(userId: string, groupId: string, transactionId: string): Promise<{ transaction: Transaction; tagIds: string[] }> {
     await this.authorize(userId, groupId, 'delete', 'Transaction');
