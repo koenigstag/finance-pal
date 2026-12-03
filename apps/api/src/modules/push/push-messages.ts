@@ -57,6 +57,9 @@ interface PushStrings {
   someone: string;
   recorded: Record<TransactionKind, (actor: string, amount: string) => string>;
   planned: Record<TransactionKind, (amount: string) => string>;
+  // The same two without the amount, for someone who has amounts hidden in notifications.
+  recordedHidden: Record<TransactionKind, (actor: string) => string>;
+  plannedHidden: Record<TransactionKind, string>;
   memberAdded: (actor: string) => string;
   memberJoined: (actor: string) => string;
   test: { title: string; body: string };
@@ -77,6 +80,16 @@ const STRINGS: Record<Language, PushStrings> = {
       income: (amount) => `A planned income of ${amount} was recorded`,
       transfer: (amount) => `A planned transfer of ${amount} was recorded`,
     },
+    recordedHidden: {
+      expense: (actor) => `${actor} recorded an expense`,
+      income: (actor) => `${actor} recorded an income`,
+      transfer: (actor) => `${actor} recorded a transfer`,
+    },
+    plannedHidden: {
+      expense: 'A planned expense was recorded',
+      income: 'A planned income was recorded',
+      transfer: 'A planned transfer was recorded',
+    },
     memberAdded: (actor) => `${actor} added you to this group`,
     memberJoined: (actor) => `${actor} joined through your invite link`,
     test: { title: 'Finance Pal', body: 'Notifications are working on this device.' },
@@ -93,6 +106,16 @@ const STRINGS: Record<Language, PushStrings> = {
       income: (amount) => `Запланований дохід ${amount} записано`,
       transfer: (amount) => `Запланований переказ ${amount} записано`,
     },
+    recordedHidden: {
+      expense: (actor) => `${actor} записав(ла) витрату`,
+      income: (actor) => `${actor} записав(ла) дохід`,
+      transfer: (actor) => `${actor} записав(ла) переказ`,
+    },
+    plannedHidden: {
+      expense: 'Заплановану витрату записано',
+      income: 'Запланований дохід записано',
+      transfer: 'Запланований переказ записано',
+    },
     memberAdded: (actor) => `${actor} додав(ла) вас до цієї групи`,
     memberJoined: (actor) => `${actor} приєднався(лася) за вашим посиланням-запрошенням`,
     test: { title: 'Finance Pal', body: 'Сповіщення на цьому пристрої працюють.' },
@@ -108,6 +131,16 @@ const STRINGS: Record<Language, PushStrings> = {
       expense: (amount) => `Запланированный расход ${amount} добавлен`,
       income: (amount) => `Запланированный доход ${amount} добавлен`,
       transfer: (amount) => `Запланированный перевод ${amount} добавлен`,
+    },
+    recordedHidden: {
+      expense: (actor) => `${actor} записал(а) расход`,
+      income: (actor) => `${actor} записал(а) доход`,
+      transfer: (actor) => `${actor} записал(а) перевод`,
+    },
+    plannedHidden: {
+      expense: 'Запланированный расход добавлен',
+      income: 'Запланированный доход добавлен',
+      transfer: 'Запланированный перевод добавлен',
     },
     memberAdded: (actor) => `${actor} добавил(а) вас в эту группу`,
     memberJoined: (actor) => `${actor} присоединился(-ась) по вашей ссылке-приглашению`,
@@ -146,25 +179,33 @@ export function formatAmount(amount: string, currency: string, language: Languag
  *
  * The group's name is the title throughout, not the app's: on a phone that shows one line, "which
  * budget" is what tells someone whether to look now, and the app's name is already beside it.
+ *
+ * With hideAmounts, for someone who asked for it, a transaction is told without its amount: a lock
+ * screen is easily read over a shoulder. A scheduled note is left as its author wrote it.
  */
-export function renderPushMessage(message: PushMessage, language: string): PushPayload {
+export function renderPushMessage(
+  message: PushMessage,
+  language: string,
+  { hideAmounts = false }: { hideAmounts?: boolean } = {},
+): PushPayload {
   const { strings, language: resolved } = stringsFor(language);
 
   switch (message.kind) {
     case 'transaction.recorded':
       return {
         title: message.groupName,
-        body: strings.recorded[message.type](
-          message.actor ?? strings.someone,
-          formatAmount(message.amount, message.currency, resolved),
-        ),
+        body: hideAmounts
+          ? strings.recordedHidden[message.type](message.actor ?? strings.someone)
+          : strings.recorded[message.type](message.actor ?? strings.someone, formatAmount(message.amount, message.currency, resolved)),
         path: `g/${message.groupId}/transactions`,
         tag: `transactions:${message.groupId}`,
       };
     case 'planned.recorded':
       return {
         title: message.groupName,
-        body: strings.planned[message.type](formatAmount(message.amount, message.currency, resolved)),
+        body: hideAmounts
+          ? strings.plannedHidden[message.type]
+          : strings.planned[message.type](formatAmount(message.amount, message.currency, resolved)),
         path: `g/${message.groupId}/transactions`,
         tag: `planned:${message.groupId}`,
       };

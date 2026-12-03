@@ -477,6 +477,10 @@ export const uk: Catalog<typeof en> = {
       simple: 'Бренди',
     },
   },
+  privacy: {
+    // The eye in the header: hides every amount on this device until pressed again.
+    hideAmounts: 'Приховати суми',
+  },
   pwa: {
     install: 'Встановити застосунок',
     offline: 'Немає мережі — показано останні дані. Зміни зачекають на підключення.',
@@ -620,6 +624,13 @@ export const uk: Catalog<typeof en> = {
           label: 'Заплановані нотатки',
           description: 'Коли настає момент нотатки, яку хтось запланував для групи.',
         },
+      },
+      // Not this device's alone, unlike the switches above: the profile's, for every device.
+      everyDevice: 'На всіх пристроях',
+      everyDeviceDescription: 'Для всіх ваших пристроїв з увімкненими сповіщеннями.',
+      hideAmounts: {
+        label: 'Приховувати суми',
+        description: 'Сповіщення кажуть, що сталося, але без сум: для екрана блокування, який бачать інші.',
       },
     },
     appearance: {

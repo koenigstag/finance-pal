@@ -10,6 +10,7 @@ import type { Category } from '@/features/categories/queries';
 import { GroupScopeContext } from '@/features/groups/group-context';
 import { api } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query-keys';
+import { rootStore } from '@/stores/root-store';
 import { BudgetPage } from './budget-page';
 import type { Budget, BudgetTotals } from './queries';
 
@@ -178,6 +179,23 @@ describe('BudgetPage', () => {
     expect(screen.queryByRole('button', { name: /Last month/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '3-month average: ₴300.00' }));
     expect((screen.getByLabelText('Amount (UAH)') as HTMLInputElement).value).toBe('300');
+  });
+
+  it('hides every amount with amounts hidden, and keeps the lines', () => {
+    rootStore.privacy.setAmountsHidden(true, { persist: false });
+    try {
+      const { container } = render(<BudgetPage />, { wrapper: wrapper('2026-10') });
+
+      expect(screen.getByText('Groceries')).toBeTruthy();
+      // Every line reads the same now, which is the point.
+      expect(screen.getAllByText('of ₴••••').length).toBeGreaterThan(1);
+      expect(screen.getAllByText('₴•••• left').length).toBeGreaterThan(0);
+      expect(screen.getByText('$•••• to go')).toBeTruthy();
+      expect(screen.getByText('Available to budget').parentElement?.textContent).toContain('₴••••');
+      expect(container.textContent).not.toMatch(/\d\.\d{2}/);
+    } finally {
+      rootStore.privacy.setAmountsHidden(false, { persist: false });
+    }
   });
 
   it('starts a month nobody budgeted empty, offering to add', () => {

@@ -219,6 +219,22 @@ describe('OverviewPage', () => {
     expect(screen.getByText('No category')).toBeTruthy();
   });
 
+  it('hides every amount with amounts hidden, the chart\'s scale too, and keeps the shares', () => {
+    const stores = new RootStore();
+    stores.privacy.setAmountsHidden(true, { persist: false });
+    const { container } = renderPage(`/g/${groupId}/overview?month=2026-10`, stores);
+
+    expect(totalOf('Expenses')).toContain('₴••••');
+    expect(screen.getByText('Groceries')).toBeTruthy();
+    expect(screen.getByText('40.7%')).toBeTruthy();
+    // No amount anywhere on the page: digits around a decimal mark, that aren't a share.
+    expect(container.textContent).not.toMatch(/\d\.\d{2}(?!\d*%)/);
+    // The gridlines stay, but none says how much it stands for.
+    const scale = [...container.querySelectorAll('svg text[text-anchor="end"]')].map((label) => label.textContent);
+    expect(scale.length).toBeGreaterThan(1);
+    expect(scale.every((label) => label === '' || label === '0')).toBe(true);
+  });
+
   it('shows what was received on the income tab', () => {
     renderPage(`/g/${groupId}/overview?month=2026-10`);
 

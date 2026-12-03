@@ -13,7 +13,8 @@ import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { formatPeriod, periodKey, type Period } from '@/features/period/period';
-import { formatMoney, moneySign } from '@/lib/money';
+import { moneySign } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { MONEY_COLORS, transactionTypeColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import type { OverviewChart } from './overview-chart';
@@ -89,8 +90,9 @@ export function PeriodOverview({
   );
   const missingCurrencyIds = view?.missingCurrencyIds ?? [];
   const tab = view?.[type];
+  const formatAmount = useFormatMoney();
   const money = (amount: string) =>
-    formatMoney(amount, currencyCodes.get(mainCurrencyId ?? -1), i18n.language, { currencyDisplay: 'narrowSymbol' });
+    formatAmount(amount, currencyCodes.get(mainCurrencyId ?? -1), { currencyDisplay: 'narrowSymbol' });
   const sources = useMemo(() => new Map(tab?.rows.map((row) => [row.key, row.source])), [tab]);
   const nameOf = (source: OverviewSource | undefined) =>
     source?.kind === 'category' ? source.category.name : source?.kind === 'debt' ? source.account.name : t('overview.noCategory');

@@ -11,7 +11,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { CalculatorSheet } from '@/features/transactions/calculator-sheet';
 import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
-import { formatMoney, isValidAmountInput, parseMoneyInput } from '@/lib/money';
+import { isValidAmountInput, parseMoneyInput } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { budgetHistory, HISTORY_MONTHS, targetName, type BudgetTarget, type BudgetViewInput } from './budget-model';
 import { useBudgetTotalsOf, useSaveBudget, type Budget } from './queries';
 
@@ -50,7 +51,8 @@ export function BudgetAmountSheet({
   mainCurrencyId,
   rate,
 }: BudgetAmountSheetProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const formatMoney = useFormatMoney();
   const currencyCodes = useCurrencyCodes();
   const save = useSaveBudget(groupId);
   const [value, setValue] = useState('');
@@ -86,7 +88,8 @@ export function BudgetAmountSheet({
     target && currencyId !== undefined && historyTotals.length === HISTORY_MONTHS
       ? budgetHistory({ target, months: historyTotals, currencyId, rate })
       : null;
-  const money = (amount: string) => formatMoney(amount, code || undefined, i18n.language, { currencyDisplay: 'narrowSymbol' });
+  // What the months before had is shown, not typed: masked with every other amount in privacy mode.
+  const money = (amount: string) => formatMoney(amount, code || undefined, { currencyDisplay: 'narrowSymbol' });
   const suggest = (amount: string) => {
     setValue(amount);
     setInvalid(false);

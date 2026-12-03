@@ -19,7 +19,8 @@ import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
-import { formatMoney, moneySign } from '@/lib/money';
+import { moneySign } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { MONEY_COLORS, signColor } from '@/lib/money-colors';
 import { capitalizeFirst } from '@/lib/text';
 import { cn } from '@/lib/utils';
@@ -199,14 +200,15 @@ function copySourceName(source: string, month: Date, language: string): string {
 
 // The budgeted income less the rest of the budget: green while some is still free, red past it.
 function Available({ amount, mainCurrencyCode }: { amount: string; mainCurrencyCode: string | undefined }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const formatAmount = useFormatMoney();
 
   return (
     // Wraps the figure under the label in a narrow window rather than squeezing either.
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl border bg-muted/40 px-4 py-3">
       <p className="font-medium">{t('budget.available')}</p>
       <p className={cn('font-medium whitespace-nowrap tabular-nums', signColor(moneySign(amount)))}>
-        {formatMoney(amount, mainCurrencyCode, i18n.language, { currencyDisplay: 'narrowSymbol' })}
+        {formatAmount(amount, mainCurrencyCode, { currencyDisplay: 'narrowSymbol' })}
       </p>
     </div>
   );
@@ -223,11 +225,12 @@ function BudgetSectionView({
   onSelectLine: (row: BudgetLineRow) => void;
   onSelectUnbudgeted: (category: Category) => void;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const headingId = useId();
   const listId = useId();
   const [expanded, setExpanded] = useState(false);
-  const money = (amount: string) => formatMoney(amount, mainCurrencyCode, i18n.language, { currencyDisplay: 'narrowSymbol' });
+  const formatAmount = useFormatMoney();
+  const money = (amount: string) => formatAmount(amount, mainCurrencyCode, { currencyDisplay: 'narrowSymbol' });
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-1">
@@ -301,10 +304,11 @@ function BudgetSectionView({
 }
 
 function LineRow({ row, kind, onSelect }: { row: BudgetLineRow; kind: BudgetSectionKind; onSelect: () => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
   const code = currencyCodes.get(row.line.currencyId);
-  const money = (amount: string) => formatMoney(amount, code, i18n.language, { currencyDisplay: 'narrowSymbol' });
+  const formatAmount = useFormatMoney();
+  const money = (amount: string) => formatAmount(amount, code, { currencyDisplay: 'narrowSymbol' });
   const goal = kind === 'expense' ? 'limit' : 'target';
   const past = moneySign(row.remaining) < 0;
   const remaining = past ? negate(row.remaining) : row.remaining;

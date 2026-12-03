@@ -3,7 +3,8 @@ import { StarIcon } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { formatMoney, moneySign } from '@/lib/money';
+import { moneySign } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { signColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import type { Account } from './queries';
@@ -88,10 +89,11 @@ export function AccountRows({ accounts, onSelect }: { accounts: Account[]; onSel
 }
 
 function AccountRow({ account, onSelect }: { account: Account; onSelect: (account: Account) => void }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
+  const formatAmount = useFormatMoney();
   // Symbols rather than codes (₴, not UAH): shorter, and the list is about the amounts.
-  const balance = formatMoney(account.balance, currencyCodes.get(account.currencyId), i18n.language, {
+  const balance = formatAmount(account.balance, currencyCodes.get(account.currencyId), {
     currencyDisplay: 'narrowSymbol',
   });
 

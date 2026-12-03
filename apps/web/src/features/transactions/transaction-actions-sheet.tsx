@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { formatMoney } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { transactionTypeColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import { useAmountSourceLabel } from './amount-source-label';
@@ -75,6 +75,7 @@ export function TransactionActionsSheet({
   onAction,
 }: TransactionActionsSheetProps) {
   const { t, i18n } = useTranslation();
+  const formatAmount = useFormatMoney();
   const currencyCodes = useCurrencyCodes();
   const repeatLabel = useRepeatLabel();
   const untilLabel = useUntilLabel();
@@ -182,7 +183,7 @@ export function TransactionActionsSheet({
                   transfer, which names two. */}
               <div className="text-left">
                 <p className={cn('text-lg font-semibold tabular-nums', transactionTypeColor(transaction.type))}>
-                  {formatMoney(transaction.amount, currencyCodes.get(transaction.currencyId), i18n.language, {
+                  {formatAmount(transaction.amount, currencyCodes.get(transaction.currencyId), {
                     currencyDisplay: 'narrowSymbol',
                   })}
                 </p>

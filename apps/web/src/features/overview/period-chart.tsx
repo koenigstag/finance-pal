@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { capitalizeFirst } from '@/lib/text';
 import { useElementSize } from '@/lib/use-element-size';
+import { useAmountsHidden } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import type { OverviewColumn, OverviewUnit } from './overview-model';
 
@@ -51,6 +52,7 @@ interface PeriodChartProps {
  */
 export function PeriodChart({ columns, unit, today, colorOf, nameOf, money, label }: PeriodChartProps) {
   const { i18n } = useTranslation();
+  const amountsHidden = useAmountsHidden();
   const ref = useRef<HTMLDivElement>(null);
   // A guess until it's measured, and in tests, which lay nothing out.
   const { width } = useElementSize(ref, { width: 320, height: CHART_HEIGHT });
@@ -64,7 +66,8 @@ export function PeriodChart({ columns, unit, today, colorOf, nameOf, money, labe
   const compact = new Intl.NumberFormat(i18n.language, { notation: 'compact', maximumFractionDigits: 1 });
   const ticks = niceTicks(Math.max(0, ...columns.map((column) => Number(column.total))));
   const top = ticks[ticks.length - 1];
-  const tickLabels = ticks.map((tick) => compact.format(tick));
+  // With amounts hidden the gridlines stay, unlabelled: the bars still show the shape, not the sums.
+  const tickLabels = ticks.map((tick) => (amountsHidden && tick !== 0 ? '' : compact.format(tick)));
   // Wide enough for the longest label at the axis' font size.
   const gutter = Math.max(24, Math.max(...tickLabels.map((text) => text.length)) * 6 + 8);
   const slot = (width - gutter) / Math.max(1, columns.length);

@@ -60,6 +60,37 @@ export function formatMoney(
   return new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode, currencyDisplay }).format(value);
 }
 
+// What an amount reads as in privacy mode. Always the same length, so it can't hint at the size.
+export const MONEY_MASK = '••••';
+
+/**
+ * An amount as privacy mode shows it: the figure masked, with the sign and the currency where the
+ * locale puts them — "₴••••" in English, "•••• ₴" in Ukrainian, "−•••• ₴" for money going out.
+ */
+export function maskMoney(
+  amount: string,
+  currencyCode: string | undefined,
+  locale: string,
+  { currencyDisplay = 'symbol' }: { currencyDisplay?: 'symbol' | 'narrowSymbol' } = {},
+): string {
+  const format = currencyCode
+    ? new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode, currencyDisplay })
+    : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  let masked = '';
+  let figure = false;
+  for (const part of format.formatToParts(Number(amount))) {
+    if (part.type === 'integer' || part.type === 'group' || part.type === 'decimal' || part.type === 'fraction') {
+      if (!figure) {
+        masked += MONEY_MASK;
+        figure = true;
+      }
+    } else {
+      masked += part.value;
+    }
+  }
+  return masked;
+}
+
 /** Display-only, like formatMoney: "3.5" as 3.5% in English, 3,5 % in Russian. */
 export function formatPercentage(percentage: string, locale: string): string {
   return new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 4 }).format(Number(percentage) / 100);

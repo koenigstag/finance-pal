@@ -7,6 +7,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { readLastGroupId } from '@/features/groups/last-group';
 import { NotificationsCard } from './notifications-card';
+import { PushAmountsCard } from './push-amounts-card';
 import { usePushPublicKey } from './queries';
 
 /**
@@ -33,7 +34,12 @@ export function NotificationsPage() {
       </Card>
     );
   } else {
-    content = <NotificationsCard publicKey={key} />;
+    content = (
+      <>
+        <NotificationsCard publicKey={key} />
+        <PushAmountsCard />
+      </>
+    );
   }
 
   return (

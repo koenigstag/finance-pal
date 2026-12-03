@@ -6,7 +6,8 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { accountGroups, type Account } from '@/features/accounts/queries';
 import { categoriesUnder, type Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { formatMoney, moneySign } from '@/lib/money';
+import { moneySign } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { signColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import type { TransactionFormValues } from './transaction-form-model';
@@ -218,11 +219,11 @@ function AccountOptions({
 }
 
 export function AccountBalance({ account, className }: { account: Account; className?: string }) {
-  const { i18n } = useTranslation();
+  const formatAmount = useFormatMoney();
   const currencyCodes = useCurrencyCodes();
   return (
     <span className={cn('text-sm whitespace-nowrap tabular-nums', signColor(moneySign(account.balance)), className)}>
-      {formatMoney(account.balance, currencyCodes.get(account.currencyId), i18n.language, { currencyDisplay: 'narrowSymbol' })}
+      {formatAmount(account.balance, currencyCodes.get(account.currencyId), { currencyDisplay: 'narrowSymbol' })}
     </span>
   );
 }
