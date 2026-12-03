@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -237,6 +237,32 @@ describe('OverviewPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /More/ }));
     expect(screen.queryByRole('button', { name: /No category/ })).toBeNull();
     expect(screen.getByText('No category')).toBeTruthy();
+  });
+
+  it('opens the month as one flow, and goes back to the overview', () => {
+    renderPage(`/g/${groupId}/overview?month=2026-10`);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Flow' }));
+    const dialog = screen.getByRole('dialog', { name: 'Money flow' });
+    expect(dialog.textContent).toContain('October 2026');
+    // 9 000 received, 1 230 spent.
+    // The figure above the chart, besides the flow of that name on it.
+    expect(within(dialog).getByText('Left over', { selector: 'dt' }).parentElement?.textContent).toContain('₴7,770.00');
+    expect(screen.getByRole('img', { name: 'Where the money came from and where it went, October 2026' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Salary/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it("leads from a flow to the month's transactions behind it", () => {
+    renderPage(`/g/${groupId}/overview?month=2026-10`);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Flow' }));
+    fireEvent.click(screen.getByRole('button', { name: /Groceries/ }));
+    expect(screen.getByRole('dialog').textContent).toContain('40.7% of expenses');
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(screen.getByTestId('location').textContent).toBe(`/g/${groupId}/transactions?month=2026-10&category=groceries`);
   });
 
   it('says so for a month with nothing in it', () => {

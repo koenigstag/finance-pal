@@ -28,6 +28,7 @@
     "@ts-rest/core": "3.52.1",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.3.0",
+    "d3-sankey": "0.12.3",
     "date-fns": "^4.4.0",
     "fraction.js": "^5.3.4",
     "i18next": "^26.4.2",
@@ -47,6 +48,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
+    "@types/d3-sankey": "0.12.5",
     "tailwindcss": "^4.3.3"
   }
 }

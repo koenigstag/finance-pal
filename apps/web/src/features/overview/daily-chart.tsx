@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useElementSize } from '@/lib/use-element-size';
 import { cn } from '@/lib/utils';
 import type { OverviewDay } from './overview-model';
 
@@ -40,7 +41,8 @@ interface DailyChartProps {
 export function DailyChart({ days, month, today, colorOf, nameOf, money, label }: DailyChartProps) {
   const { i18n } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
-  const width = useWidth(ref);
+  // A guess until it's measured, and in tests, which lay nothing out.
+  const { width } = useElementSize(ref, { width: 320, height: HEIGHT });
   // An id SVG's url(#…) can name as it is.
   const clipPrefix = `bars${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
   // A mouse points; a finger picks, and picks again to let go.
@@ -198,29 +200,4 @@ export function niceTicks(max: number): number[] {
     ticks.push(ticks.length * step);
   }
   return ticks;
-}
-
-// The element's width, kept up to date as the window or the layout changes. A guess until it's
-// measured (and in tests, which lay nothing out).
-function useWidth(ref: RefObject<HTMLElement | null>): number {
-  const [width, setWidth] = useState(320);
-  useLayoutEffect(() => {
-    const element = ref.current;
-    if (!element) {
-      return;
-    }
-    const measure = () => {
-      if (element.clientWidth > 0) {
-        setWidth(element.clientWidth);
-      }
-    };
-    measure();
-    if (typeof ResizeObserver === 'undefined') {
-      return;
-    }
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [ref]);
-  return width;
 }
