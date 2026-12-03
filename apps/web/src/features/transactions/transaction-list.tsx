@@ -6,7 +6,7 @@ import { AppearanceIcon } from '@/components/appearance/appearance-icon';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { formatMoney } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { transactionTypeColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import { useAmountSourceLabel } from './amount-source-label';
@@ -114,7 +114,7 @@ interface TransactionRowProps {
 }
 
 function TransactionRow({ transaction, planned, accountsById, categoriesById, rule, onSelect }: TransactionRowProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
   const repeatLabel = useRepeatLabel();
   const untilLabel = useUntilLabel();
@@ -139,7 +139,8 @@ function TransactionRow({ transaction, planned, accountsById, categoriesById, ru
     : (filed?.name ?? t('transactions.noCategory'));
   // Symbols rather than codes (₴, not UAH or грн.), as in the account list.
   const narrow = { currencyDisplay: 'narrowSymbol' } as const;
-  const amount = formatMoney(transaction.amount, currencyCodes.get(transaction.currencyId), i18n.language, narrow);
+  const formatAmount = useFormatMoney();
+  const amount = formatAmount(transaction.amount, currencyCodes.get(transaction.currencyId), narrow);
   // The other side's amount, in its currency: what a transfer received, or what went into (or came
   // from) a category in another currency.
   const otherCurrencyId = isTransfer
@@ -149,7 +150,7 @@ function TransactionRow({ transaction, planned, accountsById, categoriesById, ru
       : null;
   const received =
     transaction.destAmount && otherCurrencyId != null
-      ? formatMoney(transaction.destAmount, currencyCodes.get(otherCurrencyId), i18n.language, narrow)
+      ? formatAmount(transaction.destAmount, currencyCodes.get(otherCurrencyId), narrow)
       : null;
   // Converted before its date, what arrives is still an estimate that follows the rate until then.
   const estimated =

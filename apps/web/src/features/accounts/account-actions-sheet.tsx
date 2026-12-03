@@ -17,7 +17,8 @@ import { Badge } from '@/components/ui/badge';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { pickDefaultAccountId } from '@/features/transactions/transaction-form-model';
-import { formatMoney, moneySign } from '@/lib/money';
+import { moneySign } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { signColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import { FavouriteToggle } from './favourite-toggle';
@@ -76,7 +77,8 @@ export function AccountActionsSheet({
   canAddTransactions,
   onAction,
 }: AccountActionsSheetProps) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const formatAmount = useFormatMoney();
   const currencyCodes = useCurrencyCodes();
   const toggleFavourite = useFavouriteToggle(groupId);
   const account = accounts.find((candidate) => candidate.id === accountId);
@@ -162,7 +164,7 @@ export function AccountActionsSheet({
                           : t(`accounts.types.${account.type}`)}
                       </p>
                       <p className={cn('font-medium tabular-nums', signColor(moneySign(account.balance)))}>
-                        {formatMoney(account.balance, currencyCodes.get(account.currencyId), i18n.language, {
+                        {formatAmount(account.balance, currencyCodes.get(account.currencyId), {
                           currencyDisplay: 'narrowSymbol',
                         })}
                       </p>

@@ -17,6 +17,8 @@ export interface PushTarget {
   p256dh: string;
   auth: string;
   language: string;
+  // The recipient wants notifications without the amounts.
+  hideAmounts: boolean;
 }
 
 // 'gone': the push service says this device isn't there any more, so its row goes with it.

@@ -492,6 +492,10 @@ export const en = {
       simple: 'Brands',
     },
   },
+  privacy: {
+    // The eye in the header: hides every amount on this device until pressed again.
+    hideAmounts: 'Hide amounts',
+  },
   pwa: {
     install: 'Install app',
     offline: 'Offline — showing the last data. Changes wait for the network.',
@@ -638,6 +642,13 @@ export const en = {
           label: 'Scheduled notes',
           description: 'When a note someone in a group scheduled reaches its moment.',
         },
+      },
+      // Not this device's alone, unlike the switches above: the profile's, for every device.
+      everyDevice: 'On every device',
+      everyDeviceDescription: 'For all your devices with notifications on.',
+      hideAmounts: {
+        label: 'Hide amounts',
+        description: 'Notifications say what happened, without the sums: for a lock screen others can see.',
       },
     },
     appearance: {

@@ -1,7 +1,8 @@
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { formatMoney, formatPercentage } from '@/lib/money';
+import { formatPercentage } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import type { Transaction } from './queries';
 
 type AmountSource = Pick<Transaction, 'percentage' | 'percentageBase' | 'roundBalanceTo' | 'currencyId'>;
@@ -15,6 +16,7 @@ type AmountSource = Pick<Transaction, 'percentage' | 'percentageBase' | 'roundBa
 export function useAmountSourceLabel(): (transaction: AmountSource, accountName?: string) => string | null {
   const { t, i18n } = useTranslation();
   const currencyCodes = useCurrencyCodes();
+  const formatAmount = useFormatMoney();
   return useCallback(
     (transaction: AmountSource, accountName?: string) => {
       if (transaction.roundBalanceTo) {
@@ -29,7 +31,7 @@ export function useAmountSourceLabel(): (transaction: AmountSource, accountName?
       const percentage = formatPercentage(transaction.percentage, i18n.language);
       if (transaction.percentageBase) {
         // In the account's currency, which is the transaction's.
-        const base = formatMoney(transaction.percentageBase, currencyCodes.get(transaction.currencyId), i18n.language, {
+        const base = formatAmount(transaction.percentageBase, currencyCodes.get(transaction.currencyId), {
           currencyDisplay: 'narrowSymbol',
         });
         return t('transactions.percentageOfBase', { percentage, base });
@@ -38,6 +40,6 @@ export function useAmountSourceLabel(): (transaction: AmountSource, accountName?
         ? t('transactions.percentageOfItsBalance', { percentage })
         : t('transactions.percentageOfBalance', { percentage, account: accountName });
     },
-    [t, i18n.language, currencyCodes],
+    [t, i18n.language, currencyCodes, formatAmount],
   );
 }

@@ -8,6 +8,7 @@ import '@/i18n';
 import { GroupScopeContext } from '@/features/groups/group-context';
 import { api } from '@/lib/api/client';
 import { queryKeys } from '@/lib/query-keys';
+import { rootStore } from '@/stores/root-store';
 import { AccountsPage } from './accounts-page';
 import type { Account } from './queries';
 
@@ -128,6 +129,23 @@ describe('AccountsPage archiving', () => {
     const star = screen.getByRole('button', { name: 'Make favourite' });
     expect(star.getAttribute('aria-pressed')).toBe('false');
     expect(star.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('hides the balances with amounts hidden, in the list and in an account\'s sheet', () => {
+    rootStore.privacy.setAmountsHidden(true, { persist: false });
+    try {
+      render(<AccountsPage />, { wrapper: wrapper() });
+
+      expect(screen.getByText('Wallet')).toBeTruthy();
+      expect(document.body.textContent).toContain('$••••');
+      expect(document.body.textContent).not.toMatch(/\d\.\d{2}/);
+
+      openAccount('Wallet');
+      expect(screen.getByRole('dialog').textContent).toContain('$••••');
+      expect(document.body.textContent).not.toMatch(/\d\.\d{2}/);
+    } finally {
+      rootStore.privacy.setAmountsHidden(false, { persist: false });
+    }
   });
 
   it('offers neither to a viewer, who may not change accounts', () => {

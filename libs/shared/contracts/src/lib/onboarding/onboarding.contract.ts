@@ -16,6 +16,8 @@ export const profileSchema = z.object({
   mainCurrencyId: z.number().int(),
   language: z.string(),
   exchangeRates: exchangeRatesSchema.nullable(),
+  // Push notifications leave out the amounts, on all of the person's devices.
+  hidePushAmounts: z.boolean(),
 });
 
 export const onboardingStatusSchema = z.object({
@@ -30,6 +32,7 @@ const updateProfileBodySchema = z.object({
   language: z.string().optional(),
   // Replaces the whole set; null clears it.
   exchangeRates: exchangeRatesSchema.nullable().optional(),
+  hidePushAmounts: z.boolean().optional(),
 });
 
 export const onboardingContract = c.router(

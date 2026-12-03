@@ -29,6 +29,7 @@ import { installApp, useCanInstall } from '@/features/pwa/install';
 import { GroupSettingsSheet } from '@/features/groups/group-settings-sheet';
 import { GroupsSheet } from '@/features/groups/groups-sheet';
 import { useGroups, type Group } from '@/features/groups/queries';
+import { PrivacyToggle } from '@/features/privacy/privacy-toggle';
 import { useStores } from '@/stores/stores-context';
 
 /**
@@ -126,7 +127,10 @@ export const AppHeader = observer(function AppHeader({ currentGroupId, page }: A
         {page ? (
           <h1 className="truncate font-semibold">{page.title}</h1>
         ) : currentGroupId ? (
-          <AccountsTotal groupId={currentGroupId} />
+          <div className="flex min-w-0 items-center gap-1">
+            <AccountsTotal groupId={currentGroupId} />
+            <PrivacyToggle className="-mr-2" />
+          </div>
         ) : (
           <span />
         )}
