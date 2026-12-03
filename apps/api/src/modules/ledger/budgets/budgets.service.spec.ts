@@ -133,7 +133,7 @@ describe('BudgetsService.update', () => {
   });
 });
 
-describe('BudgetsService.previous and copy', () => {
+describe('BudgetsService.copyableMonths and copy', () => {
   function withQuery(result: unknown[], role: MemberRole = 'member') {
     const query = jest.fn().mockResolvedValue(result);
     const find = jest.fn(async ({ where }: { where: { id: { value: string[] } } }) =>
@@ -155,15 +155,15 @@ describe('BudgetsService.previous and copy', () => {
     return { service, query, find, emit };
   }
 
-  it('finds the latest month before this one with a budget, from its first day', async () => {
-    const { service, query } = withQuery([{ month: '2026-09' }]);
-    await expect(service.previous(USER, GROUP, '2026-11')).resolves.toBe('2026-09');
-    expect(query.mock.calls[0][1]).toEqual([GROUP, '2026-11-01']);
+  it('lists the months there is something to copy from, as the query orders them', async () => {
+    const { service, query } = withQuery([{ month: '2026-11' }, { month: '2026-10' }, { month: '2025-12' }]);
+    await expect(service.copyableMonths(USER, GROUP)).resolves.toEqual(['2026-11', '2026-10', '2025-12']);
+    expect(query.mock.calls[0][1]).toEqual([GROUP]);
   });
 
-  it('finds none when no month before has one', async () => {
-    const { service } = withQuery([{ month: null }]);
-    await expect(service.previous(USER, GROUP, '2026-11')).resolves.toBeNull();
+  it('lists none when no month has a budget', async () => {
+    const { service } = withQuery([]);
+    await expect(service.copyableMonths(USER, GROUP)).resolves.toEqual([]);
   });
 
   it("copies one month's lines into another, announcing each it added", async () => {
@@ -190,9 +190,9 @@ describe('BudgetsService.previous and copy', () => {
     expect(query).not.toHaveBeenCalled();
   });
 
-  it("lets a viewer see where to copy from, but not copy", async () => {
+  it('lets a viewer see where to copy from, but not copy', async () => {
     const { service, query } = withQuery([{ month: '2026-10' }], 'viewer');
-    await expect(service.previous(USER, GROUP, '2026-11')).resolves.toBe('2026-10');
+    await expect(service.copyableMonths(USER, GROUP)).resolves.toEqual(['2026-10']);
     await expect(service.copy(USER, GROUP, '2026-10', '2026-11')).rejects.toThrow(ForbiddenException);
     expect(query).toHaveBeenCalledTimes(1);
   });

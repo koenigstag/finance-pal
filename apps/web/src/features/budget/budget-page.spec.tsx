@@ -85,9 +85,9 @@ const october = {
 };
 const nothing = { lines: [] as Budget[], totals: { categories: [], accounts: [] } as BudgetTotals };
 
-// Seeded rather than fetched: the page's arithmetic and what it offers is the point here. `previous`
-// says, by month, which earlier month has a budget to copy; none, unless it says so.
-const wrapper = (month: string, role: MemberRole = 'owner', previous: Record<string, string> = {}) => {
+// Seeded rather than fetched: the page's arithmetic and what it offers is the point here. `months`
+// are the ones with a budget to copy from, latest first; none, unless it says so.
+const wrapper = (month: string, role: MemberRole = 'owner', months: string[] = []) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
   });
@@ -105,12 +105,12 @@ const wrapper = (month: string, role: MemberRole = 'owner', previous: Record<str
   });
   queryClient.setQueryData(queryKeys.allCategories(groupId), categories);
   queryClient.setQueryData(queryKeys.allAccounts(groupId), [piggy]);
-  for (const key of ['2025-12', '2026-01', '2026-02', '2026-09', '2026-10', '2026-11', '2026-12']) {
+  for (const key of ['2026-09', '2026-10', '2026-11', '2026-12']) {
     const data = key === '2026-10' ? october : nothing;
     queryClient.setQueryData(queryKeys.budgetLines(groupId, key), data.lines);
     queryClient.setQueryData(queryKeys.budgetTotals(groupId, key), data.totals);
-    queryClient.setQueryData(queryKeys.budgetPrevious(groupId, key), { month: previous[key] ?? null });
   }
+  queryClient.setQueryData(queryKeys.budgetMonths(groupId), months);
   const group = { id: groupId, name: 'Home', ownerId: 'u1', archivedAt: null, role };
   const scope = { group, ability: defineAbilityFor({ role, archived: false }) };
 
@@ -166,10 +166,10 @@ describe('BudgetPage', () => {
   });
 
   it('offers nothing to change to a viewer', () => {
-    render(<BudgetPage />, { wrapper: wrapper('2026-11', 'viewer', { '2026-11': '2026-10' }) });
+    render(<BudgetPage />, { wrapper: wrapper('2026-11', 'viewer', ['2026-10']) });
 
     expect(screen.queryByRole('button', { name: 'Add to budget' })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Copy the budget/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Copy a budget' })).toBeNull();
     expect(screen.getAllByText('Nobody has set a budget for this month.').length).toBeGreaterThan(0);
   });
 
@@ -178,38 +178,44 @@ describe('BudgetPage', () => {
     // What a copy refetches, which would otherwise go looking for a server.
     const list = vi.spyOn(api.budgets, 'list');
     const totals = vi.spyOn(api.budgets, 'totals');
-    const previous = vi.spyOn(api.budgets, 'previous');
+    const months = vi.spyOn(api.budgets, 'months');
 
     afterEach(() => {
-      for (const spy of [copy, list, totals, previous]) {
+      for (const spy of [copy, list, totals, months]) {
         spy.mockReset();
       }
     });
 
-    it('offers to start from the last budget, and copies it into the month on screen', async () => {
+    // The panel on screen comes before the next month's, waiting to the side.
+    const openMenu = () => fireEvent.keyDown(screen.getAllByRole('button', { name: 'Copy a budget' })[0], { key: 'Enter' });
+
+    it('offers the months there is a budget in, naming the year of one in another', () => {
+      render(<BudgetPage />, { wrapper: wrapper('2026-11', 'owner', ['2026-10', '2025-12']) });
+
+      openMenu();
+
+      expect(screen.getByRole('menu').textContent).toContain('From which month');
+      expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['October', 'December 2025']);
+    });
+
+    it('copies the month picked into the month on screen', async () => {
       copy.mockResolvedValue({ status: 201, body: october.lines.map((budget) => ({ ...budget, month: '2026-11' })) } as never);
       list.mockResolvedValue({ status: 200, body: [] } as never);
       totals.mockResolvedValue({ status: 200, body: nothing.totals } as never);
-      previous.mockResolvedValue({ status: 200, body: { month: '2026-10' } } as never);
-      render(<BudgetPage />, { wrapper: wrapper('2026-11', 'owner', { '2026-11': '2026-10', '2026-12': '2026-10' }) });
+      months.mockResolvedValue({ status: 200, body: ['2026-11', '2026-10', '2025-12'] } as never);
+      render(<BudgetPage />, { wrapper: wrapper('2026-11', 'owner', ['2026-10', '2025-12']) });
 
-      // The panel on screen comes before the next month's, waiting to the side.
-      fireEvent.click(screen.getAllByRole('button', { name: 'Copy the budget from October' })[0]);
+      openMenu();
+      fireEvent.click(screen.getByRole('menuitem', { name: 'December 2025' }));
 
       await waitFor(() => expect(copy).toHaveBeenCalled());
-      expect(copy.mock.calls[0][0]).toMatchObject({ params: { groupId }, body: { from: '2026-10', to: '2026-11' } });
+      expect(copy.mock.calls[0][0]).toMatchObject({ params: { groupId }, body: { from: '2025-12', to: '2026-11' } });
     });
 
-    it('names the year of a month in another one', () => {
-      render(<BudgetPage />, { wrapper: wrapper('2026-01', 'owner', { '2026-01': '2025-12' }) });
-
-      expect(screen.getAllByRole('button', { name: 'Copy the budget from December 2025' }).length).toBeGreaterThan(0);
-    });
-
-    it('offers only to add when no month before has a budget', () => {
+    it('offers only to add when no month has a budget', () => {
       render(<BudgetPage />, { wrapper: wrapper('2026-11') });
 
-      expect(screen.queryByRole('button', { name: /^Copy the budget/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Copy a budget' })).toBeNull();
       expect(screen.getAllByRole('button', { name: 'Add to budget' }).length).toBeGreaterThan(0);
     });
   });

@@ -31,14 +31,13 @@ export function useBudgetTotals(groupId: string, month: string, enabled = true) 
 }
 
 /**
- * The latest month before this one that has a budget (YYYY-MM), or null: where a month nobody has
- * budgeted yet can copy its lines from. Not fetched while `enabled` is false.
+ * The months (YYYY-MM) with something in their budget to copy, latest first: where a month nobody
+ * has budgeted yet can copy its lines from. Not fetched while `enabled` is false.
  */
-export function usePreviousBudgetMonth(groupId: string, month: string, enabled = true) {
+export function useBudgetMonths(groupId: string, enabled = true) {
   return useQuery({
-    queryKey: queryKeys.budgetPrevious(groupId, month),
-    queryFn: () => unwrap(api.budgets.previous({ params: { groupId }, query: { month } }), 200),
-    select: (data) => data.month,
+    queryKey: queryKeys.budgetMonths(groupId),
+    queryFn: () => unwrap(api.budgets.months({ params: { groupId } }), 200),
     enabled,
   });
 }

@@ -91,14 +91,14 @@ export const budgetsContract = c.router(
       responses: { 200: budgetTotalsSchema, 404: errorSchema },
       summary: 'What was spent and received by category, and put into each account, between two moments',
     },
-    previous: {
+    months: {
       method: 'GET',
-      path: '/groups/:groupId/budgets/previous',
+      path: '/groups/:groupId/budgets/months',
       pathParams: groupPathParams,
-      query: z.object({ month: budgetMonthSchema }),
-      // Null when no month before this one has a budget.
-      responses: { 200: z.object({ month: budgetMonthSchema.nullable() }), 404: errorSchema },
-      summary: 'The latest month before this one that has a budget: the one to copy it from',
+      // Latest first. Only months with a line copy would copy: one for a category or account still
+      // budgetable.
+      responses: { 200: z.array(budgetMonthSchema), 404: errorSchema },
+      summary: 'The months a budget can be copied from',
     },
     copy: {
       method: 'POST',

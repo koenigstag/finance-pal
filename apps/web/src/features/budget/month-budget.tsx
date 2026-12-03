@@ -6,6 +6,13 @@ import { PAGE_BOTTOM_SPACE } from '@/components/page-header';
 import { QueryError } from '@/components/query-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
 import type { Account } from '@/features/accounts/queries';
@@ -14,6 +21,7 @@ import { useCurrencyCodes } from '@/features/currencies/queries';
 import { parseMonthParam, toMonthParam } from '@/lib/dates';
 import { formatMoney, moneySign } from '@/lib/money';
 import { MONEY_COLORS, signColor } from '@/lib/money-colors';
+import { capitalizeFirst } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { BudgetBar } from './budget-bar';
 import {
@@ -25,7 +33,7 @@ import {
   type BudgetSectionKind,
   type BudgetViewInput,
 } from './budget-model';
-import { useBudgets, useBudgetTotals, useCopyBudget, usePreviousBudgetMonth } from './queries';
+import { useBudgetMonths, useBudgets, useBudgetTotals, useCopyBudget } from './queries';
 
 interface MonthBudgetProps {
   groupId: string;
@@ -65,10 +73,12 @@ export function MonthBudget({
   const monthKey = toMonthParam(month);
   const lines = useBudgets(groupId, monthKey);
   const totals = useBudgetTotals(groupId, monthKey);
-  // A month nobody has budgeted yet can start as a copy of the last one somebody did.
-  const previous = usePreviousBudgetMonth(groupId, monthKey, onAdd !== undefined && lines.data?.length === 0);
+  // A month nobody has budgeted yet can start as a copy of one somebody did, picked from a menu.
+  const months = useBudgetMonths(groupId, onAdd !== undefined && lines.data?.length === 0);
   const copy = useCopyBudget(groupId);
-  const source = previous.data ? copySourceName(previous.data, month, i18n.language) : '';
+  // Never this one: it can't be copied into itself, should its first line land as the list loads.
+  const sources = months.data?.filter((source) => source !== monthKey) ?? [];
+  const monthName = (source: string) => copySourceName(source, month, i18n.language);
 
   const view = useMemo(
     () =>
@@ -104,16 +114,26 @@ export function MonthBudget({
               {onAdd && (
                 <EmptyContent>
                   <div className="flex flex-wrap justify-center gap-2">
-                    {previous.data && (
-                      <Button
-                        disabled={copy.isPending}
-                        onClick={() => copy.mutate({ from: previous.data as string, to: monthKey })}
-                      >
-                        {copy.isPending ? <Spinner /> : <CopyIcon />}
-                        {t('budget.copy.action', { month: source })}
-                      </Button>
+                    {sources.length > 0 && (
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button disabled={copy.isPending}>
+                            {copy.isPending ? <Spinner /> : <CopyIcon />}
+                            {t('budget.copy.action')}
+                            <ChevronDownIcon />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="center">
+                          <DropdownMenuLabel>{t('budget.copy.from')}</DropdownMenuLabel>
+                          {sources.map((source) => (
+                            <DropdownMenuItem key={source} onSelect={() => copy.mutate({ from: source, to: monthKey })}>
+                              {capitalizeFirst(monthName(source), i18n.language)}
+                            </DropdownMenuItem>
+                          ))}
+                        </DropdownMenuContent>
+                      </DropdownMenu>
                     )}
-                    <Button variant={previous.data ? 'outline' : 'default'} onClick={onAdd}>
+                    <Button variant={sources.length > 0 ? 'outline' : 'default'} onClick={onAdd}>
                       <PlusIcon />
                       {t('budget.add')}
                     </Button>
@@ -124,8 +144,10 @@ export function MonthBudget({
                     </Alert>
                   )}
                   {/* Every line it had is for something put away since. */}
-                  {copy.data?.length === 0 && (
-                    <p className="text-sm text-muted-foreground">{t('budget.copy.nothing', { month: source })}</p>
+                  {copy.data?.length === 0 && copy.variables && (
+                    <p className="text-sm text-muted-foreground">
+                      {t('budget.copy.nothing', { month: monthName(copy.variables.from) })}
+                    </p>
                   )}
                 </EmptyContent>
               )}
@@ -158,7 +180,7 @@ export function MonthBudget({
   );
 }
 
-// The month a budget is copied from, as a button names it: "October", with the year only when it
+// A month a budget can be copied from, as the menu names it: "October", with the year only when it
 // isn't the year of the month it's copied into ("December 2025" from January).
 function copySourceName(source: string, month: Date, language: string): string {
   const date = parseMonthParam(source);

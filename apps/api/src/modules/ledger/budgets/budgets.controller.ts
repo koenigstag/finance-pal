@@ -41,11 +41,11 @@ export class BudgetsController {
     });
   }
 
-  @TsRestHandler(budgetsContract.previous)
-  previous(@CurrentUser() user?: RequestUser) {
-    return tsRestHandler(budgetsContract.previous, async ({ params, query }) => {
-      const month = await this.budgets.previous(requireUser(user).id, params.groupId, query.month);
-      return { status: 200 as const, body: { month } };
+  @TsRestHandler(budgetsContract.months)
+  months(@CurrentUser() user?: RequestUser) {
+    return tsRestHandler(budgetsContract.months, async ({ params }) => {
+      const months = await this.budgets.copyableMonths(requireUser(user).id, params.groupId);
+      return { status: 200 as const, body: months };
     });
   }
 
