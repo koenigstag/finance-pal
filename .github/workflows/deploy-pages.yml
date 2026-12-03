@@ -40,7 +40,8 @@ jobs:
       id-token: write
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      # Whichever deploy attempt succeeded (see the deploy steps at the end).
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry_1.outputs.page_url || steps.deployment_retry_2.outputs.page_url || steps.deployment_retry_3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -85,5 +86,42 @@ jobs:
         with:
           path: apps/web/dist
 
+      # The deploy sometimes fails on GitHub's side and works when tried again a little later:
+      # - deploy-pages looks the artifact up once, half a second after the upload, and GitHub's
+      #   artifact service sometimes lists it only seconds later, for hours at a time: "No
+      #   artifacts named github-pages" (actions/deploy-pages#451, fixed in #455, unreleased);
+      # - Pages accepts the deployment and then fails it: "Deployment failed, try again later"
+      #   (actions/deploy-pages#418).
+      # So the deploy is tried again after 10, 30 and 60 seconds. Only the deploy: a second upload
+      # would leave two github-pages artifacts in the run, which deploy-pages refuses — that is
+      # also why "Re-run failed jobs" can't recover a failed run, while "Run workflow" on main can.
       - id: deployment
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before deploying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 10
+
+      - id: deployment_retry_1
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before deploying again
+        if: steps.deployment_retry_1.outcome == 'failure'
+        run: sleep 30
+
+      - id: deployment_retry_2
+        if: steps.deployment_retry_1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before deploying one last time
+        if: steps.deployment_retry_2.outcome == 'failure'
+        run: sleep 60
+
+      # No continue-on-error: if this one fails too, so does the job.
+      - id: deployment_retry_3
+        if: steps.deployment_retry_2.outcome == 'failure'
         uses: actions/deploy-pages@v5

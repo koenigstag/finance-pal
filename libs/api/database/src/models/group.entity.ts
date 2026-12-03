@@ -28,4 +28,9 @@ export class Group {
   // archiving instead of deleting; null = active
   @Column({ type: 'timestamptz', name: 'archived_at', nullable: true })
   archivedAt!: Date | null;
+
+  // The last month (its first day) the scheduler started this group's budget for, carrying the
+  // month before's lines into it; null until it first comes to the group. See BudgetAutoStartService.
+  @Column({ type: 'date', name: 'budget_started_month', nullable: true })
+  budgetStartedMonth!: string | null;
 }

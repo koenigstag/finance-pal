@@ -8,6 +8,15 @@ describe('accessByResource', () => {
       { resource: 'categories', access: ['read'] },
     ]);
   });
+
+  it('puts filing beside transactions and category rules beside categories', () => {
+    expect(accessByResource(['categoryRules:create', 'filing:update', 'categories:read', 'transactions:read', 'categoryRules:read'])).toEqual([
+      { resource: 'transactions', access: ['read'] },
+      { resource: 'filing', access: ['update'] },
+      { resource: 'categories', access: ['read'] },
+      { resource: 'categoryRules', access: ['read', 'create'] },
+    ]);
+  });
 });
 
 describe('withScope', () => {

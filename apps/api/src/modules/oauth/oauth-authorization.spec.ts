@@ -75,7 +75,7 @@ describe('validateAuthorization', () => {
 });
 
 describe('requestedScopes', () => {
-  const ALL_VIEWING = ['transactions:read', 'accounts:read', 'categories:read', 'budgets:read'];
+  const ALL_VIEWING = ['transactions:read', 'accounts:read', 'categories:read', 'categoryRules:read', 'budgets:read'];
 
   it('grants the viewing scopes asked for', () => {
     expect(requestedScopes('budgets:read accounts:read')).toEqual({ scopes: ['accounts:read', 'budgets:read'], optionalScopes: [] });

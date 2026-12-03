@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ClientInferRequest, ClientInferResponseBody } from '@ts-rest/core';
 import type { budgetsContract } from '@ft/shared-contracts';
 import { api, unwrap } from '@/lib/api/client';
@@ -23,11 +23,22 @@ export function useBudgets(groupId: string, month: string, enabled = true) {
  * uses. Not fetched while `enabled` is false.
  */
 export function useBudgetTotals(groupId: string, month: string, enabled = true) {
-  return useQuery({
+  return useQuery({ ...budgetTotalsQuery(groupId, month), enabled });
+}
+
+/**
+ * What moved in each of several months (YYYY-MM), in their order, as useBudgetTotals has it for one:
+ * the same cache. Not fetched while `enabled` is false.
+ */
+export function useBudgetTotalsOf(groupId: string, months: readonly string[], enabled = true) {
+  return useQueries({ queries: months.map((month) => ({ ...budgetTotalsQuery(groupId, month), enabled })) });
+}
+
+function budgetTotalsQuery(groupId: string, month: string) {
+  return {
     queryKey: queryKeys.budgetTotals(groupId, month),
     queryFn: () => unwrap(api.budgets.totals({ params: { groupId }, query: monthRange(parseMonthParam(month)) }), 200),
-    enabled,
-  });
+  };
 }
 
 /**

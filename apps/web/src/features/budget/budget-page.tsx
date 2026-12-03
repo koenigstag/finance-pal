@@ -145,6 +145,7 @@ export function BudgetPage() {
         month={monthKey}
         monthLabel={monthLabel}
         mainCurrencyId={profile.data?.mainCurrencyId}
+        rate={rate}
       />
 
       <BudgetActionsSheet
