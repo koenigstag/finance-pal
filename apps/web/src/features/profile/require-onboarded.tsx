@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Navigate, Outlet } from 'react-router';
+import { Navigate, Outlet, useLocation } from 'react-router';
 import { FullPageSpinner } from '@/components/full-page-spinner';
 import { QueryError } from '@/components/query-error';
 import { useStores } from '@/stores/stores-context';
@@ -11,6 +11,7 @@ import { useOnboardingStatus, useProfile } from './queries';
  */
 export function RequireOnboarded() {
   const { locale } = useStores();
+  const location = useLocation();
   const status = useOnboardingStatus();
   const profile = useProfile();
   const language = profile.data?.language ?? null;
@@ -37,7 +38,8 @@ export function RequireOnboarded() {
     );
   }
   if (!status.data.isOnboarded) {
-    return <Navigate to="/onboarding" replace />;
+    // Back here afterwards: an invite link or an app's sign-in shouldn't be lost to onboarding.
+    return <Navigate to="/onboarding" replace state={{ from: location.pathname + location.search }} />;
   }
   return <Outlet />;
 }

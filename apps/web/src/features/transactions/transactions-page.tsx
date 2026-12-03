@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, ChevronRightIcon, ListFilterIcon, PlusIcon } from 'lucide-react';
+import { ListFilterIcon, PlusIcon } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router';
@@ -10,15 +10,14 @@ import { Button } from '@/components/ui/button';
 import { useAccounts } from '@/features/accounts/queries';
 import { useCategories } from '@/features/categories/queries';
 import { useGroupScope } from '@/features/groups/group-context';
-import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
+import { periodKey } from '@/features/period/period';
+import { PeriodSwitcher } from '@/features/period/period-switcher';
+import { usePagePeriod } from '@/features/period/use-page-period';
 import { parseMoneyInput } from '@/lib/money';
-import { usePageMonth } from '@/lib/page-month';
-import { useSwipeTrack } from '@/lib/swipe';
-import { capitalizeFirst } from '@/lib/text';
 import { useRecurringRules, type RecurringRule, type Transaction } from './queries';
 import { amountBounds, readAmountCondition } from './amount-filter';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
-import { MonthTransactions } from './month-transactions';
+import { PeriodTransactions } from './period-transactions';
 import { PlannedOccurrenceDialog, type PlannedOccurrenceAction } from './planned-occurrence-dialog';
 import { TransactionActionsSheet, type TransactionAction } from './transaction-actions-sheet';
 import { TransactionDateSheet } from './transaction-date-sheet';
@@ -40,7 +39,7 @@ const FILTER_PARAMS: Record<keyof TransactionFilterValues, string> = {
 };
 
 export function TransactionsPage() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { group, ability } = useGroupScope();
   const [params, setParams] = useSearchParams();
   // Archived ones too, as with the categories: a transaction on an account that has since been put
@@ -67,9 +66,9 @@ export function TransactionsPage() {
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
 
-  // Filters live in the URL, so a reload, the back button or a shared link keep them. The month
-  // does too, and is the one the budget and the overview are on.
-  const { monthKey, goToMonth } = usePageMonth();
+  // Filters live in the URL, so a reload, the back button or a shared link keep them. The period
+  // does too, and is the one the overview is on — and while it's a month, the budget as well.
+  const { period, setPeriod, weekStartsOn, strip, periods, onScreen, shown } = usePagePeriod();
   const accountId = params.get('account') ?? undefined;
   const categoryId = params.get('category') ?? undefined;
   const typeParam = params.get('type');
@@ -101,13 +100,6 @@ export function TransactionsPage() {
       { replace: true },
     );
 
-  // A month at a time, back or forward. The three months sit side by side in the order they
-  // happened, so dragging the strip left brings the month after into view and dragging it right
-  // the month before — the same way round as the chevrons either side of the month's name, which
-  // step to a neighbour already on the strip and so have nothing to wait for. Always resting on
-  // the middle of three: a move shifts which months those are, rather than running off the end of
-  // a strip, so there is no first or last month to stop at.
-  const strip = useSwipeTrack({ count: 3, index: 1, position: monthKey, onCommit: goToMonth });
 
   const filterValues: TransactionFilterValues = { search, accountId, type, categoryId, amountCondition, amount, amountTo };
   const onFiltersChange = (patch: Partial<TransactionFilterValues>) =>
@@ -117,11 +109,6 @@ export function TransactionsPage() {
       ),
     );
 
-  // The month on screen and the ones either side of it, loaded and waiting just out of sight.
-  const months = useMemo(
-    () => [-1, 0, 1].map((delta) => shiftMonth(parseMonthParam(monthKey), delta)),
-    [monthKey],
-  );
 
   // The amount is one filter, whatever it's compared by.
   const activeFilterCount = [search, accountId, categoryId, type, Object.keys(amountFilter).length > 0].filter(Boolean)
@@ -152,12 +139,6 @@ export function TransactionsPage() {
       setDeleting({ open: true, transaction });
     }
   };
-  // Names the month the strip is nearest rather than the one the URL still holds, so the name
-  // changes as a half-finished drag passes the halfway mark and not a moment after it lands.
-  const monthLabel = capitalizeFirst(
-    new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(months[1 + strip.showing]),
-    i18n.language,
-  );
 
   return (
     // Fills the content area instead of growing past it, so only the list below scrolls.
@@ -166,27 +147,13 @@ export function TransactionsPage() {
         title={t('transactions.title')}
         action={canCreate ? { label: t('transactions.new'), icon: PlusIcon, onClick: () => setDialog({ open: true }) } : undefined}
       >
-        <div className="flex items-center justify-between gap-1 md:justify-start">
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('transactions.filters.previousMonth')}
-            onClick={() => strip.step(-1)}
-          >
-            <ChevronLeftIcon />
-          </Button>
-          <span aria-live="polite" className="min-w-40 flex-1 text-center font-medium md:flex-none">
-            {monthLabel}
-          </span>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={t('transactions.filters.nextMonth')}
-            onClick={() => strip.step(1)}
-          >
-            <ChevronRightIcon />
-          </Button>
-        </div>
+        <PeriodSwitcher
+          period={period}
+          shown={shown}
+          weekStartsOn={weekStartsOn}
+          onStep={strip.step}
+          onChange={setPeriod}
+        />
       </PageHeader>
 
       <HeaderTools>
@@ -211,20 +178,20 @@ export function TransactionsPage() {
       </HeaderTools>
 
       {/*
-        The strip: three months side by side, clipped to the one in the middle. The negative
+        The strip: three periods side by side, clipped to the one in the middle. The negative
         margin pays for the padding inside each panel, so the rows stay as wide as the page while
-        a gutter opens between one month and the next as the strip is dragged across.
+        a gutter opens between one period and the next as the strip is dragged across.
       */}
       <div {...strip.viewport} className="-mx-2 min-h-0 flex-1 overflow-hidden">
         <div style={strip.track} className="flex h-full w-full">
-          {months.map((panelMonth, panel) => (
-            <MonthTransactions
-              key={toMonthParam(panelMonth)}
-              // The months waiting either side are to be seen, not read out or tabbed
+          {periods.map((panelPeriod, panel) => (
+            <PeriodTransactions
+              key={periodKey(panelPeriod)}
+              // The periods waiting either side are to be seen, not read out or tabbed
               // through: only the one on screen is part of the page.
-              inert={panel !== 1}
+              inert={panel !== onScreen}
               groupId={group.id}
-              month={panelMonth}
+              period={panelPeriod}
               accountId={accountId}
               categoryId={categoryId}
               type={type}

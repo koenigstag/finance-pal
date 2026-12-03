@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import { FullPageSpinner } from '@/components/full-page-spinner';
 import { QueryError } from '@/components/query-error';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,6 +15,9 @@ import { detectStartDayOfWeek } from './week';
 export function OnboardingPage() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const location = useLocation();
+  // Where the person was going when onboarding stopped them, such as an invite link.
+  const next = (location.state as { from?: string } | null)?.from ?? '/';
   const { session } = useStores();
   const status = useOnboardingStatus();
   const profile = useProfile();
@@ -36,7 +39,7 @@ export function OnboardingPage() {
     );
   }
   if (status.data.isOnboarded) {
-    return <Navigate to="/" replace />;
+    return <Navigate to={next} replace />;
   }
 
   // A profile can already exist half-filled (e.g. a field added after this user onboarded), so
@@ -69,7 +72,7 @@ export function OnboardingPage() {
             currencyForLanguage={currencyForLanguage}
             onSubmit={async (values) => {
               await updateProfile.mutateAsync(values);
-              await navigate('/', { replace: true });
+              await navigate(next, { replace: true });
             }}
           />
         </CardContent>

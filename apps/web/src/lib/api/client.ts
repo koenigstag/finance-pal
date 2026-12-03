@@ -9,6 +9,7 @@ import {
   currenciesContract,
   exchangeRatesContract,
   groupsContract,
+  invitesContract,
   oauthContract,
   onboardingContract,
   overviewContract,
@@ -60,6 +61,7 @@ const clientFor = <T extends AppRouter>(contract: T) => initClient(contract, cli
 export const api = {
   auth: clientFor(authContract),
   groups: clientFor(groupsContract),
+  invites: clientFor(invitesContract),
   onboarding: clientFor(onboardingContract),
   currencies: clientFor(currenciesContract),
   exchangeRates: clientFor(exchangeRatesContract),

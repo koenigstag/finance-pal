@@ -38,3 +38,11 @@ export function usePageMonth() {
 export function monthSearch(month: string | null, now = new Date()): string {
   return month && month !== toMonthParam(now) ? `?month=${month}` : '';
 }
+
+/**
+ * The query for a link to the transactions or the overview: on the period they were last on (see
+ * MonthStore), or else on the shared month as for the budget.
+ */
+export function periodSearch(period: string | null, month: string | null, now = new Date()): string {
+  return period ? `?period=${period}` : monthSearch(month, now);
+}

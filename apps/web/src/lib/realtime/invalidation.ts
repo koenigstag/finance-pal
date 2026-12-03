@@ -95,7 +95,8 @@ export function invalidationFor({ resourceType, resourceId, action, groupId }: R
         : refresh(queryKeys.groups);
     case 'GroupMember':
       // The groups list carries the caller's own role, and gains a group they were just added to.
-      return refresh(queryKeys.members(groupId), queryKeys.groups);
+      // Someone joining through a link uses it, and a used-up link leaves the list of links.
+      return refresh(queryKeys.members(groupId), queryKeys.groups, queryKeys.invites(groupId));
   }
 }
 

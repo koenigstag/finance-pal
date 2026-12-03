@@ -19,7 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
 import { Spinner } from '@/components/ui/spinner';
+import { GroupInvites } from '@/features/invites/group-invites';
 import { ApiError } from '@/lib/api/client';
 import { useStores } from '@/stores/stores-context';
 import { useInviteMember, useMembers, useRemoveMember, useUpdateMemberRole, type Group, type Member } from './queries';
@@ -27,8 +29,9 @@ import { useInviteMember, useMembers, useRemoveMember, useUpdateMemberRole, type
 const ASSIGNABLE_ROLES: AssignableMemberRole[] = ['admin', 'member', 'viewer'];
 
 /**
- * Who is in the group and what they may do. Owners and admins can invite people who already have
- * an account, change roles and remove members; everyone else just sees the list.
+ * Who is in the group and what they may do. Owners and admins can invite people by link, add people
+ * who already have an account by email, change roles and remove members; everyone else just sees
+ * the list.
  */
 export const GroupMembers = observer(function GroupMembers({ group, open }: { group: Group; open: boolean }) {
   const { t } = useTranslation();
@@ -42,7 +45,14 @@ export const GroupMembers = observer(function GroupMembers({ group, open }: { gr
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {canManage && <InviteMemberForm group={group} />}
+      {canManage && (
+        <>
+          <GroupInvites group={group} open={open} />
+          <Separator />
+          <InviteMemberForm group={group} />
+          <Separator />
+        </>
+      )}
 
       {members.isPending ? (
         <Spinner className="mx-auto size-6 text-muted-foreground" />

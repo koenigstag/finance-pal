@@ -20,6 +20,7 @@ const cached = {
   currencies: queryKeys.currencies,
   groups: queryKeys.groups,
   members: queryKeys.members(groupId),
+  invites: queryKeys.invites(groupId),
   accounts: queryKeys.accounts(groupId),
   allAccounts: queryKeys.allAccounts(groupId),
   accountUsage: queryKeys.accountUsage(groupId, itemId),
@@ -87,6 +88,7 @@ describe('invalidationFor', () => {
   it("refetches all of the group for a deleted account, except that account's usage", () => {
     expect(refetched(event('Account', 'deleted'))).toEqual([
       'members',
+      'invites',
       'accounts',
       'allAccounts',
       'otherAccountUsage',
@@ -114,6 +116,7 @@ describe('invalidationFor', () => {
   it("refetches all of the group for a deleted category, except that category's usage", () => {
     expect(refetched(event('Category', 'deleted'))).toEqual([
       'members',
+      'invites',
       ...balances,
       'categories',
       'otherCategoryUsage',
@@ -144,8 +147,17 @@ describe('invalidationFor', () => {
     expect(refetched(burst)).toEqual(['groups']);
   });
 
-  it.each(['created', 'updated', 'deleted'] as const)('refetches the members and the groups list for a member %s', (action) => {
-    expect(refetched(event('GroupMember', action))).toEqual(['groups', 'members']);
+  it.each(['created', 'updated', 'deleted'] as const)(
+    'refetches the members, the groups list and the invite links for a member %s',
+    (action) => {
+      expect(refetched(event('GroupMember', action))).toEqual(['groups', 'members', 'invites']);
+    },
+  );
+
+  it('leaves the invite links alone when money or the ledger changes', () => {
+    for (const resourceType of REALTIME_RESOURCE_TYPES.filter((type) => type !== 'GroupMember')) {
+      expect(refetched(event(resourceType, 'created'))).not.toContain('invites');
+    }
   });
 
   it('never reaches another group, or what no event is about', () => {

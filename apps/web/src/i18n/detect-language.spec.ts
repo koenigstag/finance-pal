@@ -12,6 +12,8 @@ describe('detectLanguage', () => {
   it.each([
     ['ru-RU', 'ru'],
     ['ru', 'ru'],
+    ['uk-UA', 'uk'],
+    ['uk', 'uk'],
     ['en-GB', 'en'],
     ['EN-us', 'en'],
   ])('maps %s to %s', (browser, expected) => {

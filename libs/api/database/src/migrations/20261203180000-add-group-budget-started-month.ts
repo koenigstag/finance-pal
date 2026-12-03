@@ -10,7 +10,7 @@ import type { Migration } from './migration.interface.js';
 // A group already here counts as started for the month this runs in: whatever its budget has for
 // it was somebody's own doing, and lines turning up halfway through would be a surprise.
 export const addGroupBudgetStartedMonth: Migration = {
-  name: '20261203120000-add-group-budget-started-month',
+  name: '20261203180000-add-group-budget-started-month',
 
   async up({ context: queryRunner }: { context: QueryRunner }) {
     await queryRunner.addColumn('groups', new TableColumn({ name: 'budget_started_month', type: 'date', isNullable: true }));

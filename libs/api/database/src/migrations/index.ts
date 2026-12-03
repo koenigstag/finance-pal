@@ -29,7 +29,8 @@ import { addCategoryCurrency } from './20261012190000-add-category-currency.js';
 import { createOauthCodes } from './20261012200000-create-oauth-codes.js';
 import { addRecurringRuleEndsOn } from './20261013160000-add-recurring-rule-ends-on.js';
 import { createChangeSets } from './20261013180000-create-change-sets.js';
-import { addGroupBudgetStartedMonth } from './20261203120000-add-group-budget-started-month.js';
+import { createGroupInvites } from './20261203120000-create-group-invites.js';
+import { addGroupBudgetStartedMonth } from './20261203180000-add-group-budget-started-month.js';
 
 export const migrations: readonly Migration[] = [
   createAuthTables,
@@ -67,6 +68,7 @@ export const migrations: readonly Migration[] = [
   createOauthCodes,
   addRecurringRuleEndsOn,
   createChangeSets,
+  createGroupInvites,
   addGroupBudgetStartedMonth,
 ];
 

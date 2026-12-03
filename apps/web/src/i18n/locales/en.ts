@@ -448,13 +448,28 @@ export const en = {
       allAccounts: 'All accounts',
       allTypes: 'All types',
       allCategories: 'All categories',
-      previousMonth: 'Previous month',
-      nextMonth: 'Next month',
     },
     empty: {
       title: 'No transactions',
-      description: 'Nothing matches this month and these filters.',
+      description: 'Nothing matches this period and these filters.',
     },
+  },
+  // The period the transactions and the overview are on: its name between the arrows, the arrows
+  // themselves, and the menu behind the name.
+  period: {
+    title: 'Period',
+    open: 'Period: {{period}}. Choose another',
+    previous: 'Previous period',
+    next: 'Next period',
+    allTime: 'All time',
+    chooseRange: 'Choose dates',
+    chooseDay: 'Choose a day',
+    week: 'Week',
+    today: 'Today',
+    month: 'Month',
+    year: 'Year',
+    pickFirst: 'Tap the first day',
+    pickLast: 'Now tap the last day',
   },
   onboarding: {
     title: 'Welcome',
@@ -612,8 +627,8 @@ export const en = {
           description: 'When someone else in a group records a transaction. Never your own, and often in a busy group.',
         },
         members: {
-          label: 'Being added to a group',
-          description: 'When someone gives you access to their group.',
+          label: 'Group members',
+          description: 'When someone adds you to their group, or joins yours through your invite link.',
         },
         planned: {
           label: 'Planned transactions',
@@ -658,9 +673,9 @@ export const en = {
     },
     members: {
       you: 'you',
-      invite: 'Invite someone',
+      invite: 'Add someone by email',
       inviteRole: 'Role for the invitation',
-      inviteAction: 'Invite',
+      inviteAction: 'Add',
       role: 'Role of {{email}}',
       remove: 'Remove {{email}}',
       removeAction: 'Remove',
@@ -671,6 +686,39 @@ export const en = {
       errors: {
         noUser: 'Nobody uses this app with that email yet.',
         alreadyMember: 'They are already in this group.',
+      },
+    },
+    invites: {
+      title: 'Invite by link',
+      description: 'Whoever opens the link can join after signing in, or creating an account if they have none.',
+      role: 'Role',
+      lifetime: 'Works for',
+      days_one: '{{count}} day',
+      days_few: '{{count}} days',
+      days_many: '{{count}} days',
+      days_other: '{{count}} days',
+      singleUse: 'For one person',
+      singleUseHint: 'The link stops working once someone joins through it.',
+      create: 'Create link',
+      created: 'Send this link to whoever you are inviting. It is shown only now, so copy or share it before closing.',
+      link: 'Invitation link',
+      copy: 'Copy link',
+      copied: 'Copied',
+      share: 'Share',
+      shareText: 'Join “{{name}}” in Finance Pal',
+      done: 'Done',
+      active: 'Links that work',
+      until: 'until {{date}}',
+      forOne: 'for one person',
+      joined_one: '{{count}} joined',
+      joined_few: '{{count}} joined',
+      joined_many: '{{count}} joined',
+      joined_other: '{{count}} joined',
+      revoke: 'Revoke the link for {{role}} until {{date}}',
+      revokeConfirm: {
+        title: 'Revoke this link?',
+        description: 'It stops working at once. Whoever joined through it stays in the group.',
+        action: 'Revoke',
       },
     },
     delete: {
@@ -698,6 +746,32 @@ export const en = {
       seed: 'Add starter accounts and categories',
       seedDescription: 'A wallet, a card and common expense and income categories.',
       submit: 'Create group',
+    },
+  },
+  invite: {
+    title: 'Join “{{group}}”',
+    from: '{{name}} invites you to this group in Finance Pal.',
+    anonymous: 'You are invited to this group in Finance Pal.',
+    role: 'Your role: {{role}}',
+    roleHint: {
+      admin: 'You will see and record the group’s money, and manage who is in it.',
+      member: 'You will see and record the group’s money.',
+      viewer: 'You will see the group’s money, without changing anything.',
+    },
+    expires: 'The invitation works until {{date}}.',
+    signInFirst: 'Sign in, or create an account, to join.',
+    register: 'Create an account',
+    login: 'I have an account',
+    join: 'Join the group',
+    notNow: 'Not now',
+    signedInAs: 'Signed in as {{email}}.',
+    switchAccount: 'Use another account',
+    alreadyMember: 'You are already in this group.',
+    open: 'Open the group',
+    invalid: {
+      title: 'This invitation doesn’t work',
+      description: 'It may have expired, been used up or been revoked. Ask whoever sent it for a new one.',
+      home: 'Go to the app',
     },
   },
   oauth: {
@@ -820,44 +894,69 @@ export const en = {
   },
   overview: {
     title: 'Overview',
-    previousMonth: 'Previous month',
-    nextMonth: 'Next month',
     tabs: {
       expense: 'Expenses',
       income: 'Income',
     },
+    // What a column of the chart stands for: a day, or a month or a year over a longer period.
     chartLabel: {
-      expense: 'Expenses by day, {{month}}',
-      income: 'Income by day, {{month}}',
+      expense: {
+        day: 'Expenses by day, {{period}}',
+        month: 'Expenses by month, {{period}}',
+        year: 'Expenses by year, {{period}}',
+      },
+      income: {
+        day: 'Income by day, {{period}}',
+        month: 'Income by month, {{period}}',
+        year: 'Income by year, {{period}}',
+      },
     },
-    // Under the chart: the averages, over the days of the month so far, and what the month adds up to.
+    // The same money as a ring, a segment per category or debt.
+    pieLabel: {
+      expense: 'Expenses by category, {{period}}',
+      income: 'Income by category, {{period}}',
+    },
+    // Under the chart, the switch between the two: the columns, named for what each stands for, and the ring.
+    chart: {
+      label: 'Chart',
+      columns: {
+        day: 'Days',
+        month: 'Months',
+        year: 'Years',
+      },
+      pie: 'Categories',
+    },
+    // Under the chart: the averages, over the days of the period so far, and what the period adds up to.
     perDay: 'Per day',
     perWeek: 'Per week',
-    month: 'This month',
-    // Above the chart, this month only: what the accounts in the total held as it began, and will as it
-    // ends should the rest of the budget go to plan.
-    balance: {
-      start: 'Start of month',
-      forecast: 'Forecast',
+    total: {
+      all: 'All time',
+      day: 'For the day',
+      week: 'For the week',
+      month: 'For the month',
+      year: 'For the year',
+      range: 'For the period',
     },
     // The row the smaller categories and debts fold into.
     more: 'More',
     noCategory: 'No category',
     // Under a debt account's name, which is in the list for what was lent, borrowed or paid back.
     debt: 'Debt',
+    // On a segment of the ring once it's tapped: the way to the transactions behind it.
+    transactions: 'Transactions',
     // At the end of a day's breakdown, for what didn't fit.
     dayMore: 'and {{count}} more',
     missingRates: 'No exchange rate for {{codes}}, so amounts in it are left out. Rates can be set in Settings.',
     empty: {
-      expense: 'Nothing spent this month',
-      income: 'Nothing received this month',
+      expense: 'Nothing spent in this period',
+      income: 'Nothing received in this period',
       description: 'Only what has already happened counts: a planned transaction shows up here once its day comes.',
     },
     // The month as one Sankey chart: income on the left, through what it all comes to, out to the expenses.
     flow: {
       open: 'Flow',
       title: 'Money flow',
-      chartLabel: 'Where the money came from and where it went, {{month}}',
+      chartLabel: 'Where the money came from and where it went, {{period}}',
       // The middle column: the income, or the expenses when they were larger.
       total: 'Total',
       // What the income left once the expenses were paid.
@@ -868,7 +967,7 @@ export const en = {
       shareOfExpense: '{{percent}} of expenses',
       hint: 'Tap a flow to see it on its own.',
       transactions: 'Transactions',
-      empty: 'Nothing came in or went out this month',
+      empty: 'Nothing came in or went out in this period',
     },
   },
   budget: {

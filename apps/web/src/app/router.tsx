@@ -7,6 +7,7 @@ import { RequireSession } from '@/features/auth/require-session';
 import { CreateGroupPage } from '@/features/groups/create-group-page';
 import { GroupIndexRedirect } from '@/features/groups/group-index-redirect';
 import { GroupLayout } from '@/features/groups/group-layout';
+import { InvitePage } from '@/features/invites/invite-page';
 import { OauthConsentPage } from '@/features/oauth/oauth-consent-page';
 import { NotificationsPage } from '@/features/push/notifications-page';
 import { OnboardingPage } from '@/features/profile/onboarding-page';
@@ -19,6 +20,13 @@ export const router = createBrowserRouter(
   [
     { path: '/login', element: <AuthPage mode="login" /> },
     { path: '/register', element: <AuthPage mode="register" /> },
+    // An invite link. Signed out, it says what the invitation is and offers to sign in; signed in,
+    // and onboarded like anywhere else in the app, it offers to join.
+    {
+      path: '/invite/:token',
+      element: <RequireSession signedOut={<InvitePage />} />,
+      children: [{ element: <RequireOnboarded />, children: [{ index: true, element: <InvitePage /> }] }],
+    },
     {
       element: <RequireSession />,
       children: [

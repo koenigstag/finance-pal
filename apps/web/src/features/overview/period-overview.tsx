@@ -1,5 +1,5 @@
 import { startOfDay } from 'date-fns';
-import { ChartColumnIcon, ChevronDownIcon } from 'lucide-react';
+import { ChartColumnIcon, ChartPieIcon, ChevronDownIcon } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
@@ -8,16 +8,15 @@ import { QueryError } from '@/components/query-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
-import { buildBudgetView, type MonthBalance } from '@/features/budget/budget-model';
-import { useBudgets, useBudgetTotals } from '@/features/budget/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { toMonthParam } from '@/lib/dates';
+import { formatPeriod, periodKey, type Period } from '@/features/period/period';
 import { formatMoney, moneySign } from '@/lib/money';
-import { signColor } from '@/lib/money-colors';
+import { MONEY_COLORS, transactionTypeColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
-import { DailyChart } from './daily-chart';
+import type { OverviewChart } from './overview-chart';
 import {
   buildOverview,
   foldRows,
@@ -28,16 +27,21 @@ import {
   type OverviewType,
   type OverviewViewInput,
 } from './overview-model';
+import { PeriodChart } from './period-chart';
+import { PieChart } from './pie-chart';
 import { useOverviewDays } from './queries';
 
 // What a row can lead to: a category, or a debt. Money with no category has nowhere to go.
 export type SelectableSource = Exclude<OverviewSource, { kind: 'none' }>;
 
-interface MonthOverviewProps {
+interface PeriodOverviewProps {
   groupId: string;
-  // The first of the month this panel is about.
-  month: Date;
+  // The period this panel is about.
+  period: Period;
   type: OverviewType;
+  // The columns or the pie, the same on every panel.
+  chart: OverviewChart;
+  onChartChange: (chart: OverviewChart) => void;
   categories: Category[];
   accounts: Account[];
   // The signed-in person's, which everything is in; unknown while loading.
@@ -50,62 +54,49 @@ interface MonthOverviewProps {
 }
 
 /**
- * One month of the overview, scrolling on its own: what was spent, or received, day by day, what
- * that comes to on average and in all, and how it divides between categories and debts.
+ * One period of the overview, scrolling on its own: what was spent, or received, day by day (or
+ * month by month, over a year), what that comes to on average and in all, and how it divides between
+ * categories and debts.
  */
-export function MonthOverview({
+export function PeriodOverview({
   groupId,
-  month,
+  period,
   type,
+  chart,
+  onChartChange,
   categories,
   accounts,
   mainCurrencyId,
   rate,
   onSelect,
   inert,
-}: MonthOverviewProps) {
+}: PeriodOverviewProps) {
   const { t, i18n } = useTranslation();
   const currencyCodes = useCurrencyCodes();
-  const monthKey = toMonthParam(month);
-  const days = useOverviewDays(groupId, monthKey);
-  const now = new Date();
+  const key = periodKey(period);
+  const days = useOverviewDays(groupId, period);
   // The start of today: the averages move on with the date, not with every render.
-  const today = startOfDay(now).getTime();
-  const isThisMonth = month.getFullYear() === now.getFullYear() && month.getMonth() === now.getMonth();
-  // The balance row's forecast goes by the budget, which only the month under way needs.
-  const budgetLines = useBudgets(groupId, monthKey, isThisMonth);
-  const budgetTotals = useBudgetTotals(groupId, monthKey, isThisMonth);
+  const today = startOfDay(new Date()).getTime();
 
   const view = useMemo(
     () =>
       days.data && mainCurrencyId !== undefined
-        ? buildOverview({ days: days.data, month, now: new Date(today), categories, accounts, mainCurrencyId, rate })
+        ? buildOverview({ days: days.data, period, now: new Date(today), categories, accounts, mainCurrencyId, rate })
         : null,
-    [days.data, month, today, categories, accounts, mainCurrencyId, rate],
+    // The key stands for the period: a new object for the same days changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [days.data, key, today, categories, accounts, mainCurrencyId, rate],
   );
-  const budget = useMemo(
-    () =>
-      isThisMonth && budgetLines.data && budgetTotals.data
-        ? buildBudgetView({
-            lines: budgetLines.data,
-            totals: budgetTotals.data,
-            categories,
-            accounts,
-            mainCurrencyId,
-            rate,
-            current: true,
-          })
-        : null,
-    [isThisMonth, budgetLines.data, budgetTotals.data, categories, accounts, mainCurrencyId, rate],
-  );
-  const missingCurrencyIds = [...new Set([...(view?.missingCurrencyIds ?? []), ...(budget?.missingCurrencyIds ?? [])])];
+  const missingCurrencyIds = view?.missingCurrencyIds ?? [];
   const tab = view?.[type];
   const money = (amount: string) =>
     formatMoney(amount, currencyCodes.get(mainCurrencyId ?? -1), i18n.language, { currencyDisplay: 'narrowSymbol' });
   const sources = useMemo(() => new Map(tab?.rows.map((row) => [row.key, row.source])), [tab]);
   const nameOf = (source: OverviewSource | undefined) =>
     source?.kind === 'category' ? source.category.name : source?.kind === 'debt' ? source.account.name : t('overview.noCategory');
-  const monthName = new Intl.DateTimeFormat(i18n.language, { month: 'long', year: 'numeric' }).format(month);
+  const periodName = formatPeriod(period, i18n.language, t('period.allTime'));
+  // The averages say little of a single day, and the week's is what a week adds up to anyway.
+  const averages = period.kind === 'day' ? [] : period.kind === 'week' ? (['perDay'] as const) : (['perDay', 'perWeek'] as const);
 
   return (
     <div inert={inert} className={cn('w-full shrink-0 overflow-y-auto px-2 scrollbar-none', PAGE_BOTTOM_SPACE)}>
@@ -115,7 +106,7 @@ export function MonthOverview({
         <QueryError onRetry={() => void days.refetch()} />
       ) : (
         <div className="flex flex-col gap-6">
-          {budget?.balance && <Balance balance={budget.balance} money={money} />}
+          <Totals income={view.income.total} expense={view.expense.total} money={money} />
           {tab.rows.length === 0 ? (
             <Empty className="border">
               <EmptyHeader>
@@ -128,25 +119,61 @@ export function MonthOverview({
             </Empty>
           ) : (
             <>
-              <DailyChart
-                // A day picked on one tab means nothing on the other.
-                key={type}
-                days={tab.days}
-                month={month}
-                today={isThisMonth ? now.getDate() : null}
-                colorOf={(key) => {
-                  const source = sources.get(key);
-                  return source ? sourceColor(source) : NEUTRAL_COLOR;
-                }}
-                nameOf={(key) => nameOf(sources.get(key))}
-                money={money}
-                label={t(`overview.chartLabel.${type}`, { month: monthName })}
-              />
+              {/* The switch under whichever chart is shown, which are as tall as each other, so it stays put. */}
+              <div className="flex flex-col gap-3">
+                {chart === 'pie' ? (
+                  <PieChart
+                    // A segment picked on one tab means nothing on the other.
+                    key={type}
+                    rows={tab.rows}
+                    total={tab.total}
+                    totalLabel={t(`overview.total.${period.kind}`)}
+                    nameOf={nameOf}
+                    money={money}
+                    label={t(`overview.pieLabel.${type}`, { period: periodName })}
+                    onSelect={onSelect}
+                  />
+                ) : (
+                  <PeriodChart
+                    // A column picked on one tab means nothing on the other.
+                    key={type}
+                    columns={tab.columns}
+                    unit={view.unit}
+                    today={view.todayColumn}
+                    colorOf={(key) => {
+                      const source = sources.get(key);
+                      return source ? sourceColor(source) : NEUTRAL_COLOR;
+                    }}
+                    nameOf={(key) => nameOf(sources.get(key))}
+                    money={money}
+                    label={t(`overview.chartLabel.${type}.${view.unit}`, { period: periodName })}
+                  />
+                )}
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  aria-label={t('overview.chart.label')}
+                  className="self-center"
+                  value={chart}
+                  // Deselecting the one shown reports ''; one chart is always shown.
+                  onValueChange={(value) => value && onChartChange(value as OverviewChart)}
+                >
+                  <ToggleGroupItem value="columns">
+                    <ChartColumnIcon />
+                    {t(`overview.chart.columns.${view.unit}`)}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="pie">
+                    <ChartPieIcon />
+                    {t('overview.chart.pie')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
               {/* Each as wide as its figure needs, which never wraps: one too wide for the row moves under it. */}
               <dl className="flex flex-wrap gap-2">
-                <Stat label={t('overview.perDay')} value={tab.perDay === null ? '—' : money(tab.perDay)} />
-                <Stat label={t('overview.perWeek')} value={tab.perWeek === null ? '—' : money(tab.perWeek)} />
-                <Stat label={t('overview.month')} value={money(tab.total)} />
+                {averages.map((average) => (
+                  <Stat key={average} label={t(`overview.${average}`)} value={tab[average] === null ? '—' : money(tab[average])} />
+                ))}
+                <Stat label={t(`overview.total.${period.kind}`)} value={money(tab.total)} />
               </dl>
               <Rows rows={tab.rows} money={money} nameOf={nameOf} onSelect={onSelect} />
             </>
@@ -166,21 +193,29 @@ export function MonthOverview({
   );
 }
 
-// Where the month started and where it's headed, side by side, each figure under its name.
-function Balance({ balance, money }: { balance: MonthBalance; money: (amount: string) => string }) {
+// What the period brought in and gave out, side by side, each figure under its name: the totals of
+// the two tabs. Nothing has happened yet in a period still to come, so it reads zero on both.
+function Totals({ income, expense, money }: { income: string; expense: string; money: (amount: string) => string }) {
   const { t } = useTranslation();
   const items = [
-    { key: 'start', label: t('overview.balance.start'), amount: balance.start },
-    { key: 'forecast', label: t('overview.balance.forecast'), amount: balance.forecast },
-  ];
+    { type: 'income', amount: income },
+    { type: 'expense', amount: expense },
+  ] as const;
 
   return (
-    // The figures never wrap: in a window too narrow for both, the forecast moves under the start.
+    // The figures never wrap: in a window too narrow for both, the expenses move under the income.
     <dl className="flex flex-wrap justify-between gap-x-4 gap-y-2 rounded-xl border bg-muted/40 px-4 py-3">
-      {items.map(({ key, label, amount }) => (
-        <div key={key} className="flex flex-col gap-0.5 last:ml-auto last:items-end last:text-right">
-          <dt className="text-sm whitespace-nowrap text-muted-foreground">{label}</dt>
-          <dd className={cn('font-medium whitespace-nowrap tabular-nums', signColor(moneySign(amount)))}>{money(amount)}</dd>
+      {items.map(({ type, amount }) => (
+        <div key={type} className="flex flex-col gap-0.5 last:ml-auto last:items-end last:text-right">
+          <dt className="text-sm whitespace-nowrap text-muted-foreground">{t(`overview.tabs.${type}`)}</dt>
+          <dd
+            className={cn(
+              'font-medium whitespace-nowrap tabular-nums',
+              moneySign(amount) === 0 ? MONEY_COLORS.neutral : transactionTypeColor(type),
+            )}
+          >
+            {money(amount)}
+          </dd>
         </div>
       ))}
     </dl>

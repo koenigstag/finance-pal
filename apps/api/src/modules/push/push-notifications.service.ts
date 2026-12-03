@@ -25,6 +25,15 @@ export interface AddedToGroupInput {
   userId: string;
 }
 
+export interface JoinedByInviteInput {
+  groupId: string;
+  groupName: string;
+  // Who joined: the signed-in user taking the link.
+  userId: string;
+  // Who made the link, the only one told.
+  inviterUserId: string;
+}
+
 export interface ScheduledDueInput {
   id: string;
   groupId: string;
@@ -103,6 +112,21 @@ export class PushNotificationsService {
       actor: await this.actorName(input.actorUserId),
     };
     this.onCommit(() => this.deliverToUsers([input.userId], message));
+  }
+
+  /** Someone joined through an invite link: whoever made the link hears about it. */
+  async joinedByInvite(input: JoinedByInviteInput): Promise<void> {
+    if (!this.sender.isConfigured) {
+      return;
+    }
+
+    const message: PushMessage = {
+      kind: 'member.joined',
+      groupId: input.groupId,
+      groupName: input.groupName,
+      actor: await this.actorName(input.userId),
+    };
+    this.onCommit(() => this.deliverToUsers([input.inviterUserId], message));
   }
 
   /**
