@@ -195,7 +195,9 @@ note.
 `GET /transactions` lists them newest first, 50 at a time (`limit` up to 200); of two dated the
 same moment, the one recorded later comes first. Pass the response's `nextCursor` as `cursor` for
 the next page. It filters by `accountId`, `categoryId` (a category takes in its subcategories'
-transactions), `type`, `dateFrom`, `dateTo` and `search`, which looks in notes.
+transactions), `type`, `dateFrom`, `dateTo`, `search`, which looks in notes, and `minAmount` and
+`maxAmount`, both included and written as an `amount` is (the same value in both finds that one
+amount). The amount received in another currency counts toward them as well.
 
 ## Forwarding a bank's notification
 

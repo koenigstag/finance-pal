@@ -64,6 +64,10 @@ export interface ListTransactionsFilter {
   dateFrom?: string;
   dateTo?: string;
   search?: string;
+  // Bounds on the amount, both included: either the amount or destAmount, the other currency's
+  // figure a transaction shows beside it, falls between them.
+  minAmount?: string;
+  maxAmount?: string;
   // Only what was added through the API key of this name, case aside.
   source?: string;
 }
@@ -136,6 +140,18 @@ export class TransactionsService {
     }
     if (filter.search) {
       qb.andWhere('t.note ILIKE :search', { search: `%${filter.search}%` });
+    }
+    if (filter.minAmount || filter.maxAmount) {
+      // One figure within both bounds: a transfer of 100 that received 4000 isn't "between 200 and
+      // 3000" for having one figure above the first and one below the second.
+      const within = (column: string) =>
+        [filter.minAmount && `${column} >= :minAmount`, filter.maxAmount && `${column} <= :maxAmount`]
+          .filter(Boolean)
+          .join(' AND ');
+      qb.andWhere(`((${within('t.amount')}) OR (${within('t.dest_amount')}))`, {
+        ...(filter.minAmount && { minAmount: filter.minAmount }),
+        ...(filter.maxAmount && { maxAmount: filter.maxAmount }),
+      });
     }
     if (filter.source) {
       qb.andWhere('lower(t.source) = lower(:source)', { source: filter.source });

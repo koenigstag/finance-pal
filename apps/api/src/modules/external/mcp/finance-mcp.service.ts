@@ -20,6 +20,8 @@ import { Converter, accountsReport, budgetReport, categoryTree, moneyByCategory,
 import {
   READS,
   ToolInputError,
+  amountArg,
+  amountOf,
   can,
   collectTools,
   dayArg,
@@ -158,7 +160,7 @@ export class FinanceMcpService {
       {
         title: 'Search transactions',
         description:
-          'Transactions, newest first, a page at a time, filtered by any of: dates, type, account, category, text in the note. ' +
+          'Transactions, newest first, a page at a time, filtered by any of: dates, type, account, category, text in the note, amount. ' +
           'Each one comes with its account and category names, its local date and time, and planned: true when it is dated later ' +
           '(scheduled, not happened yet). A transfer moves money between two accounts: received is what arrived when their currencies differ. ' +
           'amountFrom says how the app works the amount out, when it does: a percentage of a fixed amount or of the account balance, ' +
@@ -176,6 +178,15 @@ export class FinanceMcpService {
             .optional()
             .describe('A category or subcategory, by name or id. A category takes in its subcategories'),
           note: z.string().optional().describe('Text the note contains, ignoring case'),
+          minAmount: amountArg
+            .optional()
+            .describe(
+              'The smallest amount, included. Either figure a transaction has counts: its amount, ' +
+                'or its received or inCategoryCurrency amount',
+            ),
+          maxAmount: amountArg
+            .optional()
+            .describe('The largest amount, included; the same as minAmount for one exact amount'),
           source: z
             .string()
             .optional()
@@ -199,6 +210,8 @@ export class FinanceMcpService {
           accountId: args.account ? findByNameOrId(accounts, args.account, 'account').id : undefined,
           categoryId: args.category ? findByNameOrId(categories, args.category, 'category').id : undefined,
           search: args.note,
+          minAmount: args.minAmount !== undefined ? amountOf(args.minAmount, 'minAmount') : undefined,
+          maxAmount: args.maxAmount !== undefined ? amountOf(args.maxAmount, 'maxAmount') : undefined,
           source: args.source,
           limit: args.limit,
           cursor: args.cursor,

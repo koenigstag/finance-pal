@@ -282,6 +282,19 @@ describe('McpController', () => {
     await expect(callTool('search_transactions', { from: 'last week' })).resolves.toMatchObject({ isError: true });
   });
 
+  it('searches transactions by amount, written as a bank prints it', async () => {
+    const { callTool, transactions } = setup();
+    await expect(callTool('search_transactions', { minAmount: '1 250,50', maxAmount: 2000 })).resolves.toMatchObject({
+      isError: false,
+    });
+    expect(transactions.list).toHaveBeenCalledWith(
+      'user-1',
+      groupId,
+      expect.objectContaining({ minAmount: '1250.50', maxAmount: '2000' }),
+    );
+    await expect(callTool('search_transactions', { minAmount: '-5' })).resolves.toMatchObject({ isError: true });
+  });
+
   it('passes on what the ledger refuses, and keeps anything unexpected to itself', async () => {
     const { callTool, categories } = setup();
     categories.list.mockRejectedValueOnce(new NotFoundException('Group not found'));

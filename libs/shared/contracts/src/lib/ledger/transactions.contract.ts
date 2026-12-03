@@ -106,6 +106,10 @@ const transactionListQuerySchema = z.object({
   dateFrom: z.string().datetime().optional(),
   dateTo: z.string().datetime().optional(),
   search: z.string().optional(),
+  // Bounds, both included, on the amount: either one a transaction shows, the amount or destAmount
+  // beside it in the other currency. Equal, they look for that one amount.
+  minAmount: moneySchema.optional(),
+  maxAmount: moneySchema.optional(),
 });
 
 const transactionListResponseSchema = z.object({

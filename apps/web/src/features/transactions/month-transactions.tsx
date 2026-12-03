@@ -23,6 +23,8 @@ interface MonthTransactionsProps {
   categoryId?: string;
   type?: TransactionFilters['type'];
   search: string;
+  minAmount?: string;
+  maxAmount?: string;
   accounts: Account[];
   categories: Category[];
   rules: RecurringRule[];
@@ -48,6 +50,8 @@ export function MonthTransactions({
   categoryId,
   type,
   search,
+  minAmount,
+  maxAmount,
   accounts,
   categories,
   rules,
@@ -57,8 +61,16 @@ export function MonthTransactions({
   const { t } = useTranslation();
   const monthKey = toMonthParam(month);
   const filters = useMemo<TransactionFilters>(
-    () => ({ ...monthRange(parseMonthParam(monthKey)), accountId, categoryId, type, search: search || undefined }),
-    [monthKey, accountId, categoryId, type, search],
+    () => ({
+      ...monthRange(parseMonthParam(monthKey)),
+      accountId,
+      categoryId,
+      type,
+      search: search || undefined,
+      minAmount,
+      maxAmount,
+    }),
+    [monthKey, accountId, categoryId, type, search, minAmount, maxAmount],
   );
   const pages = useTransactionPages(groupId, filters);
   const loaded = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);
