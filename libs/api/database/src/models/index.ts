@@ -22,3 +22,4 @@ export * from './scheduled-notification.entity.js';
 export * from './category-rule.entity.js';
 export * from './budget.entity.js';
 export * from './change-set.entity.js';
+export * from './monobank.entity.js';

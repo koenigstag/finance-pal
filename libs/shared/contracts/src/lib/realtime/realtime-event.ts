@@ -22,6 +22,9 @@ export const REALTIME_RESOURCE_TYPES = [
   'Budget',
   'Group',
   'GroupMember',
+  // A bank connection: its status, its cards and jars, and how far they've been read. What a sync
+  // records comes as Transaction events of its own.
+  'MonobankConnection',
 ] as const;
 export type RealtimeResourceType = (typeof REALTIME_RESOURCE_TYPES)[number];
 

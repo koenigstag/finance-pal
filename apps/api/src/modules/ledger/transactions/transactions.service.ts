@@ -230,12 +230,17 @@ export class TransactionsService {
     return { transaction, tagIds: tagsByTransactionId.get(transactionId) ?? [] };
   }
 
+  /**
+   * `announce: false` records without telling the group by push: for what a bank's history brings
+   * in by the dozen, which nobody needs a notification for each of.
+   */
   @Transactional()
   async create(
     userId: string,
     groupId: string,
     input: CreateTransactionInput,
     idempotency?: TransactionIdempotency,
+    { announce = true }: { announce?: boolean } = {},
   ): Promise<{ transaction: Transaction; tagIds: string[] }> {
     const { groupName } = await this.authorize(userId, groupId, 'create', 'Transaction');
 
@@ -309,7 +314,7 @@ export class TransactionsService {
     // registered. Only when it's recorded: an edit or a deletion afterwards is the socket's to
     // report, to whoever is looking. Only when it has happened, too — a transaction written for a
     // date ahead is a plan, and a plan the scheduler follows is announced when it lands instead.
-    if (transaction.date.getTime() <= now.getTime()) {
+    if (announce && transaction.date.getTime() <= now.getTime()) {
       await this.push.transactionRecorded({
         groupId,
         groupName,

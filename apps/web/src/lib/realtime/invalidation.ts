@@ -97,6 +97,10 @@ export function invalidationFor({ resourceType, resourceId, action, groupId }: R
       // The groups list carries the caller's own role, and gains a group they were just added to.
       // Someone joining through a link uses it, and a used-up link leaves the list of links.
       return refresh(queryKeys.members(groupId), queryKeys.groups, queryKeys.invites(groupId));
+    case 'MonobankConnection':
+      // Only the connections: an account it made comes as an Account event, what it records as
+      // Transaction events.
+      return refresh(queryKeys.monobank(groupId));
   }
 }
 

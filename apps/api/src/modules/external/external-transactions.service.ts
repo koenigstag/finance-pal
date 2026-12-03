@@ -34,7 +34,15 @@ export interface CreateOptions {
    * would, instead of the money being counted twice. Only with an idempotency key, which it keeps.
    */
   settle?: boolean;
+  // False to record without a push to the group (see TransactionsService.create).
+  announce?: boolean;
 }
+
+/**
+ * Who records: the member the transaction is recorded as, in their group, and the name it's
+ * recorded from — an API key's, or a bank's for what a bank sync brings in.
+ */
+export type Recorder = Pick<RequestApiKey, 'userId' | 'groupId' | 'name'>;
 
 /**
  * Turns an external request into what TransactionsService takes: names become ids, the currency
@@ -55,7 +63,7 @@ export class ExternalTransactionsService {
    * which a repeat mustn't undo. The same key asking for different money is refused instead.
    */
   async create(
-    apiKey: RequestApiKey,
+    apiKey: Recorder,
     body: CreateBody,
     idempotencyKey?: string,
     options: CreateOptions = {},
@@ -134,6 +142,7 @@ export class ExternalTransactionsService {
         source: apiKey.name,
       },
       idempotency,
+      { announce: options.announce },
     );
     return { transaction, replayed: false, settled: false };
   }
