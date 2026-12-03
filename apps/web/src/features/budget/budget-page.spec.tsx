@@ -84,6 +84,16 @@ const october = {
   } satisfies BudgetTotals,
 };
 const nothing = { lines: [] as Budget[], totals: { categories: [], accounts: [] } as BudgetTotals };
+// The summer before, out of sight of the months on screen: what an amount is suggested from.
+const cafeIn = (recorded: string) => ({
+  lines: [] as Budget[],
+  totals: { categories: [{ categoryId: 'cafe', type: 'expense', currencyId: UAH, recorded, planned: '0' }], accounts: [] } satisfies BudgetTotals,
+});
+const seeded: Record<string, { lines: Budget[]; totals: BudgetTotals }> = {
+  '2026-07': cafeIn('300.00'),
+  '2026-08': cafeIn('600.00'),
+  '2026-10': october,
+};
 
 // Seeded rather than fetched: the page's arithmetic and what it offers is the point here. `months`
 // are the ones with a budget to copy from, latest first; none, unless it says so.
@@ -105,8 +115,8 @@ const wrapper = (month: string, role: MemberRole = 'owner', months: string[] = [
   });
   queryClient.setQueryData(queryKeys.allCategories(groupId), categories);
   queryClient.setQueryData(queryKeys.allAccounts(groupId), [piggy]);
-  for (const key of ['2026-09', '2026-10', '2026-11', '2026-12']) {
-    const data = key === '2026-10' ? october : nothing;
+  for (const key of ['2026-07', '2026-08', '2026-09', '2026-10', '2026-11', '2026-12']) {
+    const data = seeded[key] ?? nothing;
     queryClient.setQueryData(queryKeys.budgetLines(groupId, key), data.lines);
     queryClient.setQueryData(queryKeys.budgetTotals(groupId, key), data.totals);
   }
@@ -156,6 +166,18 @@ describe('BudgetPage', () => {
     fireEvent.click(fold);
     expect(fold.getAttribute('aria-expanded')).toBe('true');
     expect(screen.getByText('Cafe')).toBeTruthy();
+  });
+
+  it('offers what the months before had as the amount for a category taken into the budget', () => {
+    render(<BudgetPage />, { wrapper: wrapper('2026-10') });
+
+    fireEvent.click(screen.getByRole('button', { name: /Not in budget/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Cafe/ }));
+
+    // Nothing in September, so no last month to offer: 300 in July and 600 in August, over three months.
+    expect(screen.queryByRole('button', { name: /Last month/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: '3-month average: ₴300.00' }));
+    expect((screen.getByLabelText('Amount (UAH)') as HTMLInputElement).value).toBe('300');
   });
 
   it('starts a month nobody budgeted empty, offering to add', () => {

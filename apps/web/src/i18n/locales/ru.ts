@@ -890,6 +890,11 @@ export const ru: Catalog<typeof en> = {
       noDebts: 'Долговых счетов нет.',
     },
     amount: 'Сумма ({{code}})',
+    history: {
+      last: 'В прошлом месяце: {{amount}}',
+      average: 'В среднем за {{months}} мес.: {{amount}}',
+      nothing: 'За последние {{months}} мес. здесь ничего не было',
+    },
     actions: {
       change: 'Изменить сумму',
       transactions: 'Операции',

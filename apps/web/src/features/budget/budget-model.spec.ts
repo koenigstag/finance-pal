@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
-import { buildBudgetView, type BudgetViewInput } from './budget-model';
+import { budgetHistory, buildBudgetView, type BudgetTarget, type BudgetViewInput } from './budget-model';
 import type { Budget, BudgetTotals } from './queries';
 
 const UAH = 1;
@@ -283,5 +283,56 @@ describe('buildBudgetView balance', () => {
     const { balance, missingCurrencyIds } = balanceOf({ lines: [], accounts: [card, euros] });
     expect(balance).toEqual({ start: '21800.00', forecast: '19500.00' });
     expect(missingCurrencyIds).toEqual([EUR]);
+  });
+});
+
+describe('budgetHistory', () => {
+  const month = (totals: Partial<BudgetTotals>): BudgetTotals => ({ categories: [], accounts: [], ...totals });
+  const spent = (categoryId: string, recorded: string, planned = '0', currencyId = UAH) => ({
+    categoryId,
+    type: 'expense' as const,
+    currencyId,
+    recorded,
+    planned,
+  });
+  const history = (target: BudgetTarget, months: BudgetTotals[], currencyId = UAH) => budgetHistory({ target, months, currencyId, rate });
+  const forCategory = (category: Category): BudgetTarget => ({ type: 'category', category });
+
+  it('offers the last month and the average, recorded and planned together, in whole units', () => {
+    const result = history(forCategory(groceries), [
+      month({ categories: [spent(groceries.id, '15000.40')] }),
+      month({ categories: [spent(groceries.id, '16000.00'), spent(cafe.id, '999.00')] }),
+      // 1 000 still planned, and 10 USD at 41.
+      month({ categories: [spent(groceries.id, '21499.50', '1000.00'), spent(groceries.id, '10.00', '0', USD)] }),
+    ]);
+    // 15 000.40 + 16 000 + 22 909.50 = 53 909.90, a third of which is 17 969.97.
+    expect(result).toEqual({ last: '22910', average: '17970', empty: false });
+  });
+
+  it('counts a month with nothing in it toward the average, as a quarterly payment spreads', () => {
+    const result = history(forCategory(transport), [month({ categories: [spent(transport.id, '5787.00')] }), month({}), month({})]);
+    expect(result).toEqual({ last: null, average: '1929', empty: false });
+  });
+
+  it('says when nothing at all moved for it', () => {
+    expect(history(forCategory(salary), [month({}), month({ categories: [spent(groceries.id, '100.00')] }), month({})])).toEqual({
+      last: null,
+      average: null,
+      empty: true,
+    });
+  });
+
+  it('measures an account as its line would, in the line\'s currency', () => {
+    const target: BudgetTarget = { type: 'account', account: piggy };
+    const months = [month({ accounts: [{ accountId: piggy.id, recorded: '50.00', planned: '0' }] }), month({}), month({})];
+    expect(history(target, months, USD)).toEqual({ last: null, average: '17', empty: false });
+  });
+
+  it('counts what came back on a loan someone owes, and suggests nothing for one lent out further', () => {
+    const target: BudgetTarget = { type: 'account', account: lent };
+    const repaid = history(target, [month({}), month({}), month({ accounts: [{ accountId: lent.id, recorded: '-900.00', planned: '0' }] })]);
+    expect(repaid).toEqual({ last: '900', average: '300', empty: false });
+    const lentMore = history(target, [month({}), month({}), month({ accounts: [{ accountId: lent.id, recorded: '900.00', planned: '0' }] })]);
+    expect(lentMore).toEqual({ last: null, average: null, empty: false });
   });
 });

@@ -281,7 +281,8 @@ export class FinanceMcpService {
           "A month's budget as the app's budget page shows it. Each line is an amount meant for an expense or income category " +
           '(its subcategories count toward it) or for a savings or debt account, beside what was recorded against it so far, ' +
           'what is planned (dated later in the month), and what remains — below zero when the line is past its amount. For an ' +
-          "account, recorded is how much its balance changed: money put in less money taken out. Each section's total is in the " +
+          'account, recorded is how much its balance changed: money put in less money taken out; on a debt somebody owes back ' +
+          "(owedBack), it is what came back, as the line is for getting it back. Each section's total is in the " +
           'main currency, and notInBudget is the money in categories with no line. Months are set one at a time: a month nobody ' +
           'set has no lines.',
         inputSchema: { month: monthArg, timeZone: timeZoneArg },
@@ -295,7 +296,8 @@ export class FinanceMcpService {
         const { userId, groupId } = context.apiKey;
         const lines = await this.budgets.list(userId, groupId, month);
         const totals = await this.budgets.totals(userId, groupId, period.from.toISOString(), period.to.toISOString());
-        const names = { categories: await this.lookup.categoriesOf(groupId), accounts: await this.lookup.accountsOf(groupId) };
+        // Archived ones too: a line can belong to one put away since.
+        const names = { categories: await this.lookup.categoriesOf(groupId), accounts: await this.accounts.list(userId, groupId, true) };
         return { month, timeZone, currency: report.codeOf(report.mainCurrencyId), ...budgetReport(lines, totals, names, report) };
       }),
     );

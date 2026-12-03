@@ -924,6 +924,11 @@ export const en = {
       noDebts: 'There are no debt accounts.',
     },
     amount: 'Amount ({{code}})',
+    history: {
+      last: 'Last month: {{amount}}',
+      average: '{{months}}-month average: {{amount}}',
+      nothing: 'Nothing here in the last {{months}} months',
+    },
     actions: {
       change: 'Change amount',
       transactions: 'Transactions',
