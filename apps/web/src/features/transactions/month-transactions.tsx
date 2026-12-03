@@ -10,6 +10,7 @@ import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { monthRange, parseMonthParam, toMonthParam } from '@/lib/dates';
 import { cn } from '@/lib/utils';
+import type { AmountBounds } from './amount-filter';
 import { useTransactionPages, type RecurringRule, type Transaction, type TransactionFilters } from './queries';
 import { TransactionList } from './transaction-list';
 import { useTodayAnchor } from './use-today-anchor';
@@ -23,8 +24,7 @@ interface MonthTransactionsProps {
   categoryId?: string;
   type?: TransactionFilters['type'];
   search: string;
-  minAmount?: string;
-  maxAmount?: string;
+  amountBounds: AmountBounds;
   accounts: Account[];
   categories: Category[];
   rules: RecurringRule[];
@@ -50,8 +50,7 @@ export function MonthTransactions({
   categoryId,
   type,
   search,
-  minAmount,
-  maxAmount,
+  amountBounds,
   accounts,
   categories,
   rules,
@@ -67,10 +66,9 @@ export function MonthTransactions({
       categoryId,
       type,
       search: search || undefined,
-      minAmount,
-      maxAmount,
+      ...amountBounds,
     }),
-    [monthKey, accountId, categoryId, type, search, minAmount, maxAmount],
+    [monthKey, accountId, categoryId, type, search, amountBounds],
   );
   const pages = useTransactionPages(groupId, filters);
   const loaded = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);

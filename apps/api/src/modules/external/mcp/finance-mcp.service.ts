@@ -178,15 +178,17 @@ export class FinanceMcpService {
             .optional()
             .describe('A category or subcategory, by name or id. A category takes in its subcategories'),
           note: z.string().optional().describe('Text the note contains, ignoring case'),
-          minAmount: amountArg
+          amountMin: amountArg
             .optional()
             .describe(
-              'The smallest amount, included. Either figure a transaction has counts: its amount, ' +
-                'or its received or inCategoryCurrency amount',
+              'At least this amount (>=). Either figure a transaction has counts, its amount or its received or ' +
+                'inCategoryCurrency amount, as long as that one figure is within every amount bound given',
             ),
-          maxAmount: amountArg
+          amountAbove: amountArg.optional().describe('More than this amount (>)'),
+          amountMax: amountArg
             .optional()
-            .describe('The largest amount, included; the same as minAmount for one exact amount'),
+            .describe('At most this amount (<=); the same as amountMin for one exact amount'),
+          amountBelow: amountArg.optional().describe('Less than this amount (<)'),
           source: z
             .string()
             .optional()
@@ -210,8 +212,10 @@ export class FinanceMcpService {
           accountId: args.account ? findByNameOrId(accounts, args.account, 'account').id : undefined,
           categoryId: args.category ? findByNameOrId(categories, args.category, 'category').id : undefined,
           search: args.note,
-          minAmount: args.minAmount !== undefined ? amountOf(args.minAmount, 'minAmount') : undefined,
-          maxAmount: args.maxAmount !== undefined ? amountOf(args.maxAmount, 'maxAmount') : undefined,
+          amountMin: args.amountMin !== undefined ? amountOf(args.amountMin, 'amountMin') : undefined,
+          amountAbove: args.amountAbove !== undefined ? amountOf(args.amountAbove, 'amountAbove') : undefined,
+          amountMax: args.amountMax !== undefined ? amountOf(args.amountMax, 'amountMax') : undefined,
+          amountBelow: args.amountBelow !== undefined ? amountOf(args.amountBelow, 'amountBelow') : undefined,
           source: args.source,
           limit: args.limit,
           cursor: args.cursor,

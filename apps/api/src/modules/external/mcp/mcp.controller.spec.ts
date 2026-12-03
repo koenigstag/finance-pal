@@ -284,15 +284,15 @@ describe('McpController', () => {
 
   it('searches transactions by amount, written as a bank prints it', async () => {
     const { callTool, transactions } = setup();
-    await expect(callTool('search_transactions', { minAmount: '1 250,50', maxAmount: 2000 })).resolves.toMatchObject({
+    await expect(callTool('search_transactions', { amountAbove: '1 250,50', amountMax: 2000 })).resolves.toMatchObject({
       isError: false,
     });
     expect(transactions.list).toHaveBeenCalledWith(
       'user-1',
       groupId,
-      expect.objectContaining({ minAmount: '1250.50', maxAmount: '2000' }),
+      expect.objectContaining({ amountMin: undefined, amountAbove: '1250.50', amountMax: '2000', amountBelow: undefined }),
     );
-    await expect(callTool('search_transactions', { minAmount: '-5' })).resolves.toMatchObject({ isError: true });
+    await expect(callTool('search_transactions', { amountBelow: '-5' })).resolves.toMatchObject({ isError: true });
   });
 
   it('passes on what the ledger refuses, and keeps anything unexpected to itself', async () => {

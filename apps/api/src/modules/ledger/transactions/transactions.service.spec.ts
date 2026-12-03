@@ -71,22 +71,23 @@ describe('TransactionsService.list', () => {
   });
 
   it('finds an amount between two bounds, on either figure a transaction shows', async () => {
-    const { sql, params } = await whereOf({ minAmount: '100', maxAmount: '250.50' });
+    const { sql, params } = await whereOf({ amountMin: '100', amountMax: '250.50' });
     expect(sql).toBe(
-      't.group_id = :groupId AND ((t.amount >= :minAmount AND t.amount <= :maxAmount) OR ' +
-        '(t.dest_amount >= :minAmount AND t.dest_amount <= :maxAmount))',
+      't.group_id = :groupId AND ((t.amount >= :amountMin AND t.amount <= :amountMax) OR ' +
+        '(t.dest_amount >= :amountMin AND t.dest_amount <= :amountMax))',
     );
-    expect(params).toEqual({ groupId: GROUP, minAmount: '100', maxAmount: '250.50' });
+    expect(params).toEqual({ groupId: GROUP, amountMin: '100', amountMax: '250.50' });
   });
 
-  it('takes either bound alone', async () => {
-    expect(await whereOf({ minAmount: '1000' })).toEqual({
-      sql: 't.group_id = :groupId AND ((t.amount >= :minAmount) OR (t.dest_amount >= :minAmount))',
-      params: { groupId: GROUP, minAmount: '1000' },
-    });
-    expect(await whereOf({ maxAmount: '50' })).toEqual({
-      sql: 't.group_id = :groupId AND ((t.amount <= :maxAmount) OR (t.dest_amount <= :maxAmount))',
-      params: { groupId: GROUP, maxAmount: '50' },
+  it.each([
+    ['amountMin', '>='],
+    ['amountAbove', '>'],
+    ['amountMax', '<='],
+    ['amountBelow', '<'],
+  ] as const)('takes %s alone, as %s', async (name, compare) => {
+    expect(await whereOf({ [name]: '1000' })).toEqual({
+      sql: `t.group_id = :groupId AND ((t.amount ${compare} :${name}) OR (t.dest_amount ${compare} :${name}))`,
+      params: { groupId: GROUP, [name]: '1000' },
     });
   });
 });

@@ -64,10 +64,12 @@ export interface ListTransactionsFilter {
   dateFrom?: string;
   dateTo?: string;
   search?: string;
-  // Bounds on the amount, both included: either the amount or destAmount, the other currency's
-  // figure a transaction shows beside it, falls between them.
-  minAmount?: string;
-  maxAmount?: string;
+  // Bounds on the amount: either the amount or destAmount, the other currency's figure a
+  // transaction shows beside it, is within all of them.
+  amountMin?: string;
+  amountAbove?: string;
+  amountMax?: string;
+  amountBelow?: string;
   // Only what was added through the API key of this name, case aside.
   source?: string;
 }
@@ -79,6 +81,14 @@ export interface TransactionPage {
 }
 
 const DEFAULT_LIMIT = 50;
+
+// Each bound on the amount a list can be filtered by, and how a figure compares to it.
+const AMOUNT_BOUNDS = [
+  ['amountMin', '>='],
+  ['amountAbove', '>'],
+  ['amountMax', '<='],
+  ['amountBelow', '<'],
+] as const satisfies readonly (readonly [keyof ListTransactionsFilter, string])[];
 
 // An amount from the balance worked out before its date: a planned one, still to follow its account.
 function isEstimate(asOf: Date | null, date: Date): boolean {
@@ -141,17 +151,15 @@ export class TransactionsService {
     if (filter.search) {
       qb.andWhere('t.note ILIKE :search', { search: `%${filter.search}%` });
     }
-    if (filter.minAmount || filter.maxAmount) {
-      // One figure within both bounds: a transfer of 100 that received 4000 isn't "between 200 and
+    const amountBounds = AMOUNT_BOUNDS.filter(([name]) => filter[name]);
+    if (amountBounds.length > 0) {
+      // One figure within every bound: a transfer of 100 that received 4000 isn't "between 200 and
       // 3000" for having one figure above the first and one below the second.
-      const within = (column: string) =>
-        [filter.minAmount && `${column} >= :minAmount`, filter.maxAmount && `${column} <= :maxAmount`]
-          .filter(Boolean)
-          .join(' AND ');
-      qb.andWhere(`((${within('t.amount')}) OR (${within('t.dest_amount')}))`, {
-        ...(filter.minAmount && { minAmount: filter.minAmount }),
-        ...(filter.maxAmount && { maxAmount: filter.maxAmount }),
-      });
+      const within = (column: string) => amountBounds.map(([name, compare]) => `${column} ${compare} :${name}`).join(' AND ');
+      qb.andWhere(
+        `((${within('t.amount')}) OR (${within('t.dest_amount')}))`,
+        Object.fromEntries(amountBounds.map(([name]) => [name, filter[name]])),
+      );
     }
     if (filter.source) {
       qb.andWhere('lower(t.source) = lower(:source)', { source: filter.source });

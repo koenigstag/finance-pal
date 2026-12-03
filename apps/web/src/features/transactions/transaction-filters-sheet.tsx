@@ -10,6 +10,12 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { Account } from '@/features/accounts/queries';
 import { categoryOptions, type Category } from '@/features/categories/queries';
 import { parseMoneyInput } from '@/lib/money';
+import {
+  AMOUNT_CONDITIONS,
+  AMOUNT_CONDITION_SIGNS,
+  filtersByAmount,
+  type AmountCondition,
+} from './amount-filter';
 import { TRANSACTION_TYPE_ORDER } from './transaction-types';
 
 type TransactionType = (typeof TRANSACTION_TYPES)[number];
@@ -23,9 +29,11 @@ export interface TransactionFilterValues {
   accountId?: string;
   type?: TransactionType;
   categoryId?: string;
-  // Bounds on the amount, both included, as money strings ("1250.5").
-  minAmount?: string;
-  maxAmount?: string;
+  // How the amount compares to `amount`; between takes `amountTo` as well. Amounts are money
+  // strings ("1250.5").
+  amountCondition: AmountCondition;
+  amount?: string;
+  amountTo?: string;
 }
 
 interface TransactionFiltersSheetProps {
@@ -53,7 +61,8 @@ export function TransactionFiltersSheet({
   categories,
 }: TransactionFiltersSheetProps) {
   const { t } = useTranslation();
-  const { search, accountId, type, categoryId, minAmount, maxAmount } = values;
+  const { search, accountId, type, categoryId, amountCondition, amount, amountTo } = values;
+  const between = amountCondition === 'between';
   const categoryFilterOptions = useMemo(
     () =>
       type === 'transfer'
@@ -63,7 +72,9 @@ export function TransactionFiltersSheet({
           ),
     [categories, type],
   );
-  const hasFilters = Boolean(search || accountId || type || categoryId || minAmount || maxAmount);
+  const hasFilters =
+    Boolean(search || accountId || type || categoryId) ||
+    filtersByAmount({ condition: amountCondition, amount, amountTo });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -84,31 +95,63 @@ export function TransactionFiltersSheet({
             />
           </Field>
           <Field role="group" aria-labelledby="filter-amount-label">
-            <FieldLabel id="filter-amount-label" htmlFor="filter-min-amount">
+            <FieldLabel id="filter-amount-label" htmlFor="filter-amount">
               {t('transactions.filters.amount')}
             </FieldLabel>
             <div className="flex items-center gap-2">
+              <Select
+                value={amountCondition}
+                // The amount typed stays, as the lower end of a range or the one compared to; only
+                // a range has an upper end.
+                onValueChange={(value) =>
+                  onChange({ amountCondition: value as AmountCondition, ...(value !== 'between' && { amountTo: undefined }) })
+                }
+              >
+                <SelectTrigger aria-label={t('transactions.filters.amountCondition')} className="w-24 shrink-0">
+                  {/* The sign alone, to leave the amount room; spelled out for a screen reader. */}
+                  <SelectValue>
+                    <span aria-hidden className={between ? undefined : 'text-base'}>
+                      {between ? t('transactions.filters.amountConditions.between') : AMOUNT_CONDITION_SIGNS[amountCondition]}
+                    </span>
+                    <span className="sr-only">{t(`transactions.filters.amountConditions.${amountCondition}`)}</span>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {AMOUNT_CONDITIONS.map((condition) => (
+                    <SelectItem key={condition} value={condition}>
+                      <span aria-hidden className="w-4 text-center">
+                        {AMOUNT_CONDITION_SIGNS[condition]}
+                      </span>
+                      {t(`transactions.filters.amountConditions.${condition}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               <DebouncedInput
-                id="filter-min-amount"
+                id="filter-amount"
                 inputMode="decimal"
-                aria-label={t('transactions.filters.minAmount')}
-                placeholder={t('transactions.filters.amountFrom')}
-                value={minAmount ?? ''}
+                aria-label={between ? t('transactions.filters.minAmount') : undefined}
+                placeholder={between ? t('transactions.filters.amountFrom') : undefined}
+                value={amount ?? ''}
                 parse={readAmount}
-                onChange={(value) => onChange({ minAmount: value })}
+                onChange={(value) => onChange({ amount: value })}
               />
-              <span aria-hidden className="text-muted-foreground">
-                –
-              </span>
-              <DebouncedInput
-                id="filter-max-amount"
-                inputMode="decimal"
-                aria-label={t('transactions.filters.maxAmount')}
-                placeholder={t('transactions.filters.amountTo')}
-                value={maxAmount ?? ''}
-                parse={readAmount}
-                onChange={(value) => onChange({ maxAmount: value })}
-              />
+              {between && (
+                <>
+                  <span aria-hidden className="text-muted-foreground">
+                    –
+                  </span>
+                  <DebouncedInput
+                    id="filter-amount-to"
+                    inputMode="decimal"
+                    aria-label={t('transactions.filters.maxAmount')}
+                    placeholder={t('transactions.filters.amountTo')}
+                    value={amountTo ?? ''}
+                    parse={readAmount}
+                    onChange={(value) => onChange({ amountTo: value })}
+                  />
+                </>
+              )}
             </div>
           </Field>
           <Field>
