@@ -57,7 +57,7 @@ describe('OauthService', () => {
     expect(service.describe(params)).toEqual({
       clientName: 'Claude',
       redirectHost: 'claude.ai',
-      scopes: ['transactions:read', 'accounts:read', 'categories:read', 'budgets:read'],
+      scopes: ['transactions:read', 'accounts:read', 'categories:read', 'categoryRules:read', 'budgets:read'],
       optionalScopes: [],
       denyUrl: `${redirectUri}?error=access_denied&state=xyz`,
     });

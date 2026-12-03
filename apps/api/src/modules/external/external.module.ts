@@ -6,6 +6,7 @@ import { AuthzModule } from '../_core/authz/authz.module';
 import { AccountsModule } from '../ledger/accounts/accounts.module';
 import { BudgetsModule } from '../ledger/budgets/budgets.module';
 import { CategoriesModule } from '../ledger/categories/categories.module';
+import { CategoryRulesModule } from '../ledger/category-rules/category-rules.module';
 import { ExchangeRatesModule } from '../ledger/exchange-rates/exchange-rates.module';
 import { OverviewModule } from '../ledger/overview/overview.module';
 import { TransactionsModule } from '../ledger/transactions/transactions.module';
@@ -21,6 +22,7 @@ import { ExternalTransactionsController } from './external-transactions.controll
 import { ExternalTransactionsService } from './external-transactions.service';
 import { FinanceMcpService } from './mcp/finance-mcp.service';
 import { McpChangeTools } from './mcp/mcp-change-tools';
+import { McpFilingTools } from './mcp/mcp-filing-tools';
 import { McpSeriesTools } from './mcp/mcp-series-tools';
 import { McpWriteTools } from './mcp/mcp-write-tools';
 import { McpController } from './mcp/mcp.controller';
@@ -42,6 +44,7 @@ import { PlainTextNotificationMiddleware } from './notifications/plain-text-noti
     AccountsModule,
     BudgetsModule,
     CategoriesModule,
+    CategoryRulesModule,
     ExchangeRatesModule,
     OverviewModule,
     TransactionsModule,
@@ -66,6 +69,7 @@ import { PlainTextNotificationMiddleware } from './notifications/plain-text-noti
     McpChangeTools,
     McpWriteTools,
     McpSeriesTools,
+    McpFilingTools,
     McpUnauthorizedFilter,
   ],
 })

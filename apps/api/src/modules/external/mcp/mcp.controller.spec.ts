@@ -1,13 +1,14 @@
-import { Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import type { Repository } from 'typeorm';
-import type { ApiKey, Category, Profile, Transaction } from '@ft/api-database';
+import type { ApiKey, Category, CategoryRule, Profile, Transaction } from '@ft/api-database';
 import type { ApiKeyScope } from '@ft/shared-contracts';
 import type { RequestApiKey } from '../../_core/authn/request-user';
 import type { AbilityFactory } from '../../_core/authz/ability.factory';
 import type { AccountsService } from '../../ledger/accounts/accounts.service';
 import type { BudgetsService } from '../../ledger/budgets/budgets.service';
 import type { CategoriesService } from '../../ledger/categories/categories.service';
+import type { CategoryRulesService } from '../../ledger/category-rules/category-rules.service';
 import type { ExchangeRatesService } from '../../ledger/exchange-rates/exchange-rates.service';
 import type { OverviewService } from '../../ledger/overview/overview.service';
 import type { TransactionsService } from '../../ledger/transactions/transactions.service';
@@ -18,6 +19,7 @@ import type { ExternalTransactionsService } from '../external-transactions.servi
 import { FinanceMcpService } from './finance-mcp.service';
 import { McpController } from './mcp.controller';
 import { McpChangeTools } from './mcp-change-tools';
+import { McpFilingTools } from './mcp-filing-tools';
 import { McpSeriesTools } from './mcp-series-tools';
 import { McpWriteTools } from './mcp-write-tools';
 
@@ -120,6 +122,22 @@ function setup(scopes: ApiKeyScope[] = VIEW) {
     update: jest.fn(async () => ({ rule: payday, nextOccurrence: new Date('2030-01-20T10:00:00Z') })),
     remove: jest.fn(async () => ({ rule: payday, nextOccurrence: null })),
   };
+  const silpo = { id: 'rule-1', pattern: 'Silpo', categoryId: food.id, createdAt: new Date('2026-01-01T00:00:00Z') } as CategoryRule;
+  const rules = {
+    list: jest.fn().mockResolvedValue([silpo]),
+    create: jest.fn(async (_userId: string, _groupId: string, input: { pattern: string; categoryId: string }) => ({
+      id: 'rule-2',
+      pattern: input.pattern,
+      categoryId: input.categoryId,
+      createdAt: new Date(),
+    })),
+    update: jest.fn(async (_userId: string, _groupId: string, _id: string, patch: { pattern?: string; categoryId?: string }) => ({
+      ...silpo,
+      ...(patch.pattern !== undefined && { pattern: patch.pattern }),
+      ...(patch.categoryId !== undefined && { categoryId: patch.categoryId }),
+    })),
+    remove: jest.fn().mockResolvedValue(silpo),
+  };
   // Each write is kept as a change; here it's simply run, and kept unless it's a dry run.
   const changes = {
     record: jest.fn(async (_apiKey: RequestApiKey, request: { dryRun?: boolean }, run: () => Promise<unknown>) => ({
@@ -151,6 +169,12 @@ function setup(scopes: ApiKeyScope[] = VIEW) {
     lookup as unknown as ExternalLookupService,
     writes,
     new McpSeriesTools(recurring as unknown as RecurringRulesService, lookup as unknown as ExternalLookupService),
+    new McpFilingTools(
+      external as unknown as ExternalTransactionsService,
+      transactions as unknown as TransactionsService,
+      rules as unknown as CategoryRulesService,
+      lookup as unknown as ExternalLookupService,
+    ),
     new McpChangeTools(changes as unknown as ChangeSetsService),
   );
   const apiKey: RequestApiKey = { id: 'key-1', userId: 'user-1', groupId, scopes, name: 'Claude' };
@@ -192,7 +216,7 @@ function setup(scopes: ApiKeyScope[] = VIEW) {
   const toolNames = async () =>
     ((await call('tools/list')).message.result.tools as { name: string }[]).map((tool) => tool.name).sort();
 
-  return { call, callTool, toolNames, transactions, external, categories, accounts, budgets, recurring, changes };
+  return { call, callTool, toolNames, transactions, external, categories, accounts, budgets, recurring, rules, changes };
 }
 
 describe('McpController', () => {
@@ -585,6 +609,121 @@ describe('McpController', () => {
       const { text } = await callTool('end_series', { id: payday.id, keepPlanned: true });
       expect(recurring.remove).toHaveBeenCalledWith('user-1', groupId, payday.id, true);
       expect(JSON.parse(text)).toMatchObject({ ended: { id: payday.id, nextPayment: null, ended: true }, keptPlanned: true });
+    });
+  });
+
+  describe('filing tools', () => {
+    const id = '33333333-3333-4333-8333-333333333333';
+    const other = '66666666-6666-4666-8666-666666666666';
+
+    it('are offered only for their own scopes', async () => {
+      expect(await setup(['filing:update']).toolNames()).toEqual(['apply_changes', 'categorize_transactions', 'list_changes', 'undo_changes']);
+      expect(await setup(['categoryRules:read']).toolNames()).toEqual(['list_category_rules']);
+      expect(await setup(['categoryRules:read', 'categoryRules:create', 'categoryRules:update', 'categoryRules:delete']).toolNames()).toEqual([
+        'add_category_rule',
+        'apply_changes',
+        'delete_category_rule',
+        'list_category_rules',
+        'list_changes',
+        'undo_changes',
+        'update_category_rule',
+      ]);
+    });
+
+    it('file a transaction that already happened, changing nothing but its category', async () => {
+      const { callTool, external } = setup(['filing:update']);
+      // The ledger answers with the coffee, which already happened.
+      const { isError, text } = await callTool('categorize_transactions', { ids: [id, id], category: 'Cafe' });
+      expect(isError).toBe(false);
+      // Each one once, with only the category in the body.
+      expect(external.update).toHaveBeenCalledTimes(1);
+      expect(external.update).toHaveBeenCalledWith(expect.anything(), id, { categoryId: undefined, categoryName: 'Cafe' });
+      expect(JSON.parse(text)).toMatchObject({ filed: [{ id: coffee.id, category: 'Food', subcategory: 'Cafe' }], changeId: 'change-1' });
+    });
+
+    it('take a category back off with null, and a subcategory named beside it', async () => {
+      const { callTool, external } = setup(['filing:update']);
+      await callTool('categorize_transactions', { ids: [id], category: null });
+      expect(external.update).toHaveBeenLastCalledWith(expect.anything(), id, { categoryId: null });
+      await callTool('categorize_transactions', { ids: [id], category: 'Food', subcategory: 'Cafe' });
+      expect(external.update).toHaveBeenLastCalledWith(expect.anything(), id, {
+        categoryId: undefined,
+        categoryName: 'Food',
+        subcategoryId: undefined,
+        subcategoryName: 'Cafe',
+      });
+    });
+
+    it('file nothing when one of them is a transfer, or the ledger refuses one, saying which', async () => {
+      const { callTool, external, transactions } = setup(['filing:update']);
+      transactions.get.mockImplementation(async (_userId: string, _groupId: string, wanted: string) => ({
+        transaction: wanted === other ? { ...coffee, id: other, type: 'transfer' } : coffee,
+        tagIds: [],
+      }));
+      await expect(callTool('categorize_transactions', { ids: [other], category: 'Cafe' })).resolves.toEqual({
+        isError: true,
+        text: `${other} is a transfer, which has no category: nothing was filed`,
+      });
+      expect(external.update).not.toHaveBeenCalled();
+
+      external.update.mockRejectedValueOnce(new BadRequestException('"Salary" is an income category'));
+      await expect(callTool('categorize_transactions', { ids: [id], category: 'Salary' })).resolves.toEqual({
+        isError: true,
+        text: `${id}: "Salary" is an income category; nothing was filed`,
+      });
+    });
+
+    it('are named where the tools say what happened stays the person\'s', async () => {
+      const { call } = setup(['transactions:read', 'transactions:update', 'filing:update']);
+      const { message } = await call('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+      expect(message.result.instructions).toContain('all but their category: categorize_transactions files them');
+      const tools = (await call('tools/list')).message.result.tools as { name: string; description: string }[];
+      expect(tools.find((tool) => tool.name === 'update_transaction')?.description).toContain('which categorize_transactions changes');
+
+      const withoutFiling = setup(['transactions:read', 'transactions:update']);
+      const plain = (await withoutFiling.call('tools/list')).message.result.tools as { name: string; description: string }[];
+      expect(plain.find((tool) => tool.name === 'update_transaction')?.description).not.toContain('categorize_transactions');
+    });
+
+    it('find what is left to file', async () => {
+      const { callTool, transactions } = setup();
+      await callTool('search_transactions', { uncategorized: true });
+      expect(transactions.list).toHaveBeenCalledWith('user-1', groupId, expect.objectContaining({ uncategorized: true, categoryId: undefined }));
+      await expect(callTool('search_transactions', { uncategorized: true, category: 'Food' })).resolves.toEqual({
+        isError: true,
+        text: 'Name a category, or ask for uncategorized ones, not both',
+      });
+    });
+
+    it('list the rules, and say which one would file a shop', async () => {
+      const { callTool } = setup(['categoryRules:read']);
+      const rule = { id: 'rule-1', text: 'Silpo', category: 'Food', type: 'expense' };
+      const filed = JSON.parse((await callTool('list_category_rules', { shop: 'SILPO  Kyiv 12' })).text);
+      expect(filed).toEqual({ rules: [rule], shop: { name: 'SILPO  Kyiv 12', filedBy: rule } });
+      // Only an expense's: the rule's category is one.
+      const income = JSON.parse((await callTool('list_category_rules', { shop: 'Silpo', type: 'income' })).text);
+      expect(income.shop.filedBy).toBeNull();
+    });
+
+    it('add a rule for a subcategory, naming it under its parent', async () => {
+      const { callTool, rules } = setup(['categoryRules:create']);
+      const { text } = await callTool('add_category_rule', { text: ' Coffee House ', category: 'Cafe' });
+      expect(rules.create).toHaveBeenCalledWith('user-1', groupId, { pattern: 'Coffee House', categoryId: cafe.id });
+      expect(JSON.parse(text)).toMatchObject({
+        added: { id: 'rule-2', text: 'Coffee House', category: 'Food', subcategory: 'Cafe', type: 'expense' },
+        changeId: 'change-1',
+      });
+    });
+
+    it('change and delete a rule named by its text, case aside', async () => {
+      const { callTool, rules } = setup(['categoryRules:update', 'categoryRules:delete']);
+      await callTool('update_category_rule', { rule: 'SILPO', category: 'Cafe' });
+      expect(rules.update).toHaveBeenCalledWith('user-1', groupId, 'rule-1', { categoryId: cafe.id });
+      await expect(callTool('update_category_rule', { rule: 'rule-1' })).resolves.toEqual({ isError: true, text: 'Name at least one thing to change' });
+      await expect(callTool('delete_category_rule', { rule: 'ATB' })).resolves.toEqual({ isError: true, text: 'No category rule is for "ATB"' });
+      expect(rules.remove).not.toHaveBeenCalled();
+      await callTool('delete_category_rule', { rule: 'rule-1' });
+      expect(rules.remove).toHaveBeenCalledWith('user-1', groupId, 'rule-1');
     });
   });
 

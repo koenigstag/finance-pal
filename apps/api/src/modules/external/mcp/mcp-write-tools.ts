@@ -163,7 +163,8 @@ export class McpWriteTools {
         title: 'Update a transaction',
         description:
           'Change a planned transaction (one dated after now) found with search_transactions; one that already happened can ' +
-          'only be changed in the app. Only what the call names changes; its type stays, and a new date must lie after now too. ' +
+          `only be changed in the app${can(context, 'filing:update') ? ', but for its category, which categorize_transactions changes' : ''}. ` +
+          'Only what the call names changes; its type stays, and a new date must lie after now too. ' +
           'An amount the app works out (amountFrom in search_transactions) can only be changed in the app, by changing how it is worked out. ' +
           'A new category drops a subcategory the call does not name again, null clears the category or the subcategory, and ' +
           'an empty note clears the note.',

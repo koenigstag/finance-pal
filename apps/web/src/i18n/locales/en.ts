@@ -782,14 +782,17 @@ export const en = {
     canView: 'It will be able to view:',
     resources: {
       transactions: 'Transactions',
+      filing: 'Categories of past transactions',
       accounts: 'Accounts and their balances',
       categories: 'Categories',
+      categoryRules: 'Category rules',
       budgets: 'Budgets',
     },
     readOnly: "It can't add, change or delete anything.",
     mayDo: 'What it may do',
     mayDoHint: 'Viewing comes with connecting. Anything else stays off unless you tick it, and you can change it later in the group’s settings under API keys.',
-    deleteWarning: "What it deletes can't be brought back in the app. It never adds, changes or deletes transactions that already happened.",
+    deleteWarning:
+      "What it deletes can't be brought back in the app. It never adds or deletes transactions that already happened, and changes nothing about them but their category, if you tick that.",
     redirect: 'Allowing sends you back to {{host}}.',
     selfNamed: 'Apps choose their own names: allow only one you started connecting yourself.',
     disconnect: 'To disconnect it later, delete its key, “{{name}}”, in the group’s settings under API keys.',
@@ -812,8 +815,10 @@ export const en = {
     access: 'What it may do',
     resources: {
       transactions: 'Transactions',
+      filing: 'Categories of past transactions',
       accounts: 'Accounts',
       categories: 'Categories',
+      categoryRules: 'Category rules',
       budgets: 'Budgets',
     },
     columns: {

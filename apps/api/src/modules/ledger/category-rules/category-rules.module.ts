@@ -10,5 +10,7 @@ import { CategoryRulesService } from './category-rules.service';
   imports: [TypeOrmModule.forFeature([CategoryRule, Category]), AuthzModule, RealtimeModule],
   controllers: [CategoryRulesController],
   providers: [CategoryRulesService],
+  // To the MCP endpoint, whose rule tools go through it as the app does.
+  exports: [CategoryRulesService],
 })
 export class CategoryRulesModule {}

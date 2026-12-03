@@ -51,42 +51,51 @@ an assistant may only list new tools in a new chat.
 
 Each tool needs a scope, and a key only gets the tools it has scopes for:
 
-| Tool                    | Scope               | Answers                                                                   |
-| ----------------------- | ------------------- | ------------------------------------------------------------------------- |
-| `list_accounts`         | `accounts:read`     | accounts with their balances, and the group's total in the main currency |
-| `list_categories`       | `categories:read`   | categories with their subcategories                                       |
-| `search_transactions`   | `transactions:read` | transactions by dates, type, account, category, note or amount, paged     |
-| `summarize_by_category` | `transactions:read` | a month's or a range's spending and income by category, as the overview   |
-| `list_series`           | `transactions:read` | repeating series: each payment, how often, the next one and when it ends  |
-| `get_budget`            | `budgets:read`      | a month's budget lines against what was recorded and planned              |
+| Tool                    | Scope                | Answers                                                                         |
+| ----------------------- | -------------------- | ------------------------------------------------------------------------------- |
+| `list_accounts`         | `accounts:read`      | accounts with their balances, and the group's total in the main currency        |
+| `list_categories`       | `categories:read`    | categories with their subcategories                                             |
+| `search_transactions`   | `transactions:read`  | transactions by dates, type, account, category (or none), note or amount, paged |
+| `summarize_by_category` | `transactions:read`  | a month's or a range's spending and income by category, as the overview         |
+| `list_series`           | `transactions:read`  | repeating series: each payment, how often, the next one and when it ends        |
+| `get_budget`            | `budgets:read`       | a month's budget lines against what was recorded and planned                    |
+| `list_category_rules`   | `categoryRules:read` | the category rules, and which one would file a shop's payment                   |
 
 And the tools that change the group, each through the same service as the app, so a role or a
 validation rule can't differ:
 
-| Tool                 | Scope                                        | Does                                                           |
-| -------------------- | -------------------------------------------- | -------------------------------------------------------------- |
-| `add_transaction`    | `transactions:create`                        | plans an expense, an income or a transfer, by names            |
-| `update_transaction` | `transactions:update`                        | changes a planned one; null clears a category                  |
-| `delete_transaction` | `transactions:delete`                        | deletes a planned one                                          |
-| `add_series`         | `transactions:create`                        | sets up a repeating series, starting after now                 |
-| `update_series`      | `transactions:update`                        | changes a series from its next payment on, ends or pauses it   |
-| `end_series`         | `transactions:delete`                        | ends a series now, its planned payment kept if asked           |
-| `add_account`        | `accounts:create`                            | creates an account, in the main currency unless named          |
-| `update_account`     | `accounts:update`                            | renames, retypes, archives or brings back an account           |
-| `delete_account`     | `accounts:delete` and `transactions:delete`  | deletes an account with no history, and counts its plans       |
-| `add_category`       | `categories:create`                          | creates a category or a subcategory                            |
-| `update_category`    | `categories:update`                          | renames, moves, archives or brings back a category             |
-| `delete_category`    | `categories:delete`                          | deletes a category; its transactions stay, uncategorized       |
-| `set_budget`         | `budgets:create`, or `budgets:update`        | adds a month's line, or changes the one it has                 |
-| `remove_budget_line` | `budgets:delete`                             | takes a line out of a month's budget                           |
-| `apply_changes`      | any of the above                             | makes several of those changes at once, all or nothing         |
-| `list_changes`       | any of the above                             | the changes made through API keys in the last 30 days          |
-| `undo_changes`       | the scopes the change's tools needed         | puts back what one change did                                  |
+| Tool                      | Scope                                       | Does                                                                     |
+| ------------------------- | ------------------------------------------- | ------------------------------------------------------------------------ |
+| `add_transaction`         | `transactions:create`                       | plans an expense, an income or a transfer, by names                      |
+| `update_transaction`      | `transactions:update`                       | changes a planned one; null clears a category                            |
+| `delete_transaction`      | `transactions:delete`                       | deletes a planned one                                                    |
+| `add_series`              | `transactions:create`                       | sets up a repeating series, starting after now                           |
+| `update_series`           | `transactions:update`                       | changes a series from its next payment on, ends or pauses it             |
+| `end_series`              | `transactions:delete`                       | ends a series now, its planned payment kept if asked                     |
+| `add_account`             | `accounts:create`                           | creates an account, in the main currency unless named                    |
+| `update_account`          | `accounts:update`                           | renames, retypes, archives or brings back an account                     |
+| `delete_account`          | `accounts:delete` and `transactions:delete` | deletes an account with no history, and counts its plans                 |
+| `add_category`            | `categories:create`                         | creates a category or a subcategory                                      |
+| `update_category`         | `categories:update`                         | renames, moves, archives or brings back a category                       |
+| `delete_category`         | `categories:delete`                         | deletes a category; its transactions stay, uncategorized                 |
+| `set_budget`              | `budgets:create`, or `budgets:update`       | adds a month's line, or changes the one it has                           |
+| `remove_budget_line`      | `budgets:delete`                            | takes a line out of a month's budget                                     |
+| `categorize_transactions` | `filing:update`                             | files transactions under a category, ones that already happened included |
+| `add_category_rule`       | `categoryRules:create`                      | adds a rule filing what notifications record from now on                 |
+| `update_category_rule`    | `categoryRules:update`                      | changes a rule's text or category                                        |
+| `delete_category_rule`    | `categoryRules:delete`                      | deletes a rule; what it filed stays                                      |
+| `apply_changes`           | any of the above                            | makes several of those changes at once, all or nothing                   |
+| `list_changes`            | any of the above                            | the changes made through API keys in the last 30 days                    |
+| `undo_changes`            | the scopes the change's tools needed        | puts back what one change did                                            |
 
 Transactions are written only while planned, dated after now: an assistant schedules, moves and
 calls off payments to come. What already happened, the history balances are checked against, is
-only changed in the app, and an account with any of it is only deleted there. A date given as a
-day is dated at noon, as the app dates a day to come. A change is answered only once it's saved.
+only changed in the app, and an account with any of it is only deleted there. The one exception is
+its category, which is no part of any balance: with `filing:update`, ticked on its own,
+`categorize_transactions` files expenses and incomes that already happened, such as what a bank
+notification recorded without a category (`search_transactions` with `uncategorized: true` finds
+them). Their amount, date, accounts and note stay as they are. A date given as a day is dated at
+noon, as the app dates a day to come. A change is answered only once it's saved.
 
 A transaction whose amount the app works out says how, under `amountFrom`: a percentage of a
 fixed amount or of the account balance, or `roundsBalanceTo`, whatever leaves the balance on a
