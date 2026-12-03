@@ -25,6 +25,7 @@ export const queryKeys = {
   apiKeys: (groupId: string) => ['group', groupId, 'api-keys'] as const,
   scheduledNotifications: (groupId: string) => ['group', groupId, 'scheduled-notifications'] as const,
   categoryRules: (groupId: string) => ['group', groupId, 'category-rules'] as const,
+  monobank: (groupId: string) => ['group', groupId, 'monobank'] as const,
   recurringRules: (groupId: string) => ['group', groupId, 'recurring-rules'] as const,
   // A month's lines and what they're measured against, kept under one prefix: a transaction moves
   // the totals, and refreshing the lines alongside costs next to nothing.

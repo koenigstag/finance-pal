@@ -68,6 +68,8 @@ import { PlainTextNotificationMiddleware } from './notifications/plain-text-noti
     McpSeriesTools,
     McpUnauthorizedFilter,
   ],
+  // To bank syncs, which record what a bank reports the way POST /transactions does.
+  exports: [ExternalLookupService, ExternalTransactionsService],
 })
 export class ExternalModule implements NestModule {
   configure(consumer: MiddlewareConsumer): void {

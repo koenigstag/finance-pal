@@ -61,6 +61,19 @@ export const envSchema = z.object({
     .string()
     .regex(/^(mailto:|https:\/\/)\S+$/, 'VAPID_SUBJECT must be a mailto: or https:// URL')
     .optional(),
+  // The key bank tokens are kept under: 32 random bytes, base64 (`openssl rand -base64 32`).
+  // Optional: without it, nobody can connect a bank, and the app says so. A token has to be sent
+  // to the bank as it is, so it's encrypted rather than hashed; losing or changing this key means
+  // everyone connects their bank again.
+  BANK_TOKEN_KEY: z
+    .string()
+    .refine((value) => Buffer.from(value, 'base64').length === 32, 'BANK_TOKEN_KEY must be 32 bytes, base64')
+    .optional(),
+  // Where monobank's API is. Only ever changed to test against a stand-in.
+  MONOBANK_API_URL: z
+    .string()
+    .regex(/^https?:\/\/[^?#]*[^/?#]$/, 'MONOBANK_API_URL must be a URL without a trailing slash')
+    .default('https://api.monobank.ua'),
 })
   .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
     message: 'JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must differ',

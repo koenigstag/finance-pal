@@ -67,24 +67,8 @@ want it first:
 ## Ideas from Sure
 
 From comparing Finance Pal with Sure's source as of 2026-12-03, most useful first. Like the ideas
-above, each needs a yes before work starts. The first three are the ones recommended.
-
-### Monobank sync
-
-Sure connects monobank cards and jars through the person's own token from api.monobank.ua.
-
-- Today transactions come in from the bank's notifications. The API gives the exact amount, the MCC
-  code (which can pick the category) and the balance.
-- It also offers a webhook for each new transaction, so nothing waits for a poll.
-- Limits: one request per 60 seconds per function, and one statement covers at most 31 days.
-
-**Where it goes**
-
-- The token has to be usable, not just checked, so it's stored encrypted rather than hashed.
-- A link between a monobank account and a Finance Pal account.
-- MCC codes map to categories; category rules still win where one matches.
-- What comes in goes through the same matching as bank notifications, so a planned payment is
-  settled rather than recorded twice.
+above, each needs a yes before work starts. The first two are the ones recommended. Monobank sync,
+once first here, is done: see `docs/monobank.md`.
 
 ### Password reset by email
 

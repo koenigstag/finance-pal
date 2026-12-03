@@ -56,6 +56,14 @@ ENV
   echo "Added PUBLIC_API_URL and WEB_APP_URL to $ENV_FILE"
 fi
 
+# Monobank sync encrypts each person's bank token with this key (32 bytes, base64). Added once,
+# like the secrets above. Should it ever be lost, each connection asks its owner for the token
+# again: nothing else is lost. See docs/monobank.md.
+if ! grep -q '^BANK_TOKEN_KEY=' "$ENV_FILE"; then
+  printf '# %s\n%s=%s\n' 'Encrypts bank tokens for monobank sync; keep it.' BANK_TOKEN_KEY "$(openssl rand -base64 32)" >>"$ENV_FILE"
+  echo "Added BANK_TOKEN_KEY to $ENV_FILE"
+fi
+
 # Push notifications, unlike the secrets above, are left commented out and filled in by hand.
 # A VAPID pair is not rotatable: every device is registered against the public key it subscribed
 # with, so a newly generated pair would stop reaching all of them, silently. A deploy must never

@@ -31,6 +31,7 @@ import { addRecurringRuleEndsOn } from './20261013160000-add-recurring-rule-ends
 import { createChangeSets } from './20261013180000-create-change-sets.js';
 import { createGroupInvites } from './20261203120000-create-group-invites.js';
 import { addProfileHidePushAmounts } from './20261204120000-add-profile-hide-push-amounts.js';
+import { createMonobankSync } from './20261205120000-create-monobank-sync.js';
 
 export const migrations: readonly Migration[] = [
   createAuthTables,
@@ -70,6 +71,7 @@ export const migrations: readonly Migration[] = [
   createChangeSets,
   createGroupInvites,
   addProfileHidePushAmounts,
+  createMonobankSync,
 ];
 
 export * from './migration.interface.js';
