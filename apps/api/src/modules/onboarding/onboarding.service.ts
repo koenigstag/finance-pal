@@ -92,7 +92,7 @@ export class OnboardingService {
     // seeds before creating a profile.
     const profile = await this.profiles.findOneBy({ id: userId });
     const currencyId = profile?.mainCurrencyId ?? DEFAULT_VALUES.currencyId;
-    const language = requestedLanguage ?? profile?.language ?? DEFAULT_VALUES.language;
+    const language = templateLanguage(requestedLanguage ?? profile?.language ?? DEFAULT_VALUES.language);
 
     const accountRows = ACCOUNT_TEMPLATES.filter((t) => t.lang === language).map((t) =>
       this.accounts.create({
@@ -123,4 +123,11 @@ export class OnboardingService {
 
     return { accountsCreated: accountRows.length, categoriesCreated: categoryRows.length };
   }
+}
+
+// The templates' language for one a caller reads the app in: "uk-UA" is "uk", and a language
+// there are no templates in gets English ones rather than an empty group.
+function templateLanguage(language: string): string {
+  const short = language.split('-')[0].toLowerCase();
+  return ACCOUNT_TEMPLATES.some((template) => template.lang === short) ? short : DEFAULT_VALUES.language;
 }

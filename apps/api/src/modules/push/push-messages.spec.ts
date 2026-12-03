@@ -27,8 +27,15 @@ describe('renderPushMessage', () => {
     expect(renderPushMessage(recorded, 'ru').body).toMatch(/Anna потратил/);
   });
 
+  it('writes in Ukrainian, with its own way of writing the amount', () => {
+    expect(renderPushMessage(recorded, 'uk').body).toMatch(/^Anna витратив\(ла\) 450,00/);
+    expect(renderPushMessage({ ...recorded, actor: null, type: 'income' }, 'uk').body).toMatch(/^Хтось отримав/);
+    expect(renderPushMessage({ kind: 'push.test' }, 'uk').body).toMatch(/Сповіщення/);
+  });
+
   it('reads a language with a region as the language', () => {
     expect(renderPushMessage(recorded, 'ru-RU').body).toMatch(/потратил/);
+    expect(renderPushMessage(recorded, 'uk-UA').body).toMatch(/витратив/);
   });
 
   it('falls back to English for a language it has no words in', () => {

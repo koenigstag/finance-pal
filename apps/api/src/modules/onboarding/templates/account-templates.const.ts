@@ -16,6 +16,8 @@ export interface AccountTemplate {
 export const ACCOUNT_TEMPLATES: readonly AccountTemplate[] = [
   { key: 'wallet', sortOrder: 1, name: 'Wallet', icon: 'wallet', color: null, type: AccountType.REGULAR, lang: 'en' },
   { key: 'wallet', sortOrder: 1, name: 'Кошелек', icon: 'wallet', color: null, type: AccountType.REGULAR, lang: 'ru' },
+  { key: 'wallet', sortOrder: 1, name: 'Гаманець', icon: 'wallet', color: null, type: AccountType.REGULAR, lang: 'uk' },
   { key: 'card', sortOrder: 2, name: 'Card', icon: 'card', color: null, type: AccountType.REGULAR, lang: 'en' },
   { key: 'card', sortOrder: 2, name: 'Карта', icon: 'card', color: null, type: AccountType.REGULAR, lang: 'ru' },
+  { key: 'card', sortOrder: 2, name: 'Картка', icon: 'card', color: null, type: AccountType.REGULAR, lang: 'uk' },
 ];

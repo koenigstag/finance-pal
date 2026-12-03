@@ -28,6 +28,7 @@ export type ProfileFormValues = z.infer<typeof profileFormSchema>;
 // Each language named in itself, so it's recognizable whatever the UI is currently in.
 const LANGUAGE_NAMES: Record<ProfileFormValues['language'], string> = {
   en: 'English',
+  uk: 'Українська',
   ru: 'Русский',
 };
 

@@ -1,7 +1,7 @@
 // Pure language helpers, kept apart from the i18next setup in ./index so stores and tests can use
 // them without initializing i18next.
 
-export const SUPPORTED_LANGUAGES = ['en', 'ru'] as const;
+export const SUPPORTED_LANGUAGES = ['en', 'uk', 'ru'] as const;
 export type Language = (typeof SUPPORTED_LANGUAGES)[number];
 
 export function isSupportedLanguage(language: string): language is Language {
