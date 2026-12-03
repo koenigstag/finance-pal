@@ -900,6 +900,8 @@ export const en = {
       title: 'Nothing budgeted this month',
       description: 'Add how much you mean to spend, receive, save or pay off this month.',
       readOnly: 'Nobody has set a budget for this month.',
+      carriesOver:
+        "When the month begins, the {{month}} budget carries into it on its own: spending limits at the {{months}}-month average, the rest as it is.",
     },
     // A month nobody has budgeted starting as a copy of one somebody did, picked from a menu of
     // months. {{month}} is that month's name: "October", with its year when it's another year's

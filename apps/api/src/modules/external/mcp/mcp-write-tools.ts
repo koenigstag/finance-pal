@@ -493,8 +493,8 @@ export class McpWriteTools {
         title: "Set a month's budget line",
         description:
           'Set how much is meant for a top-level expense or income category, or a savings or debt account, in a month: adds the ' +
-          "line, or changes the one it has. A category's amount is in the main currency, an account's in its own. Each month is " +
-          'set on its own, nothing carries over.',
+          "line, or changes the one it has. A category's amount is in the main currency, an account's in its own. A month " +
+          "that hasn't begun yet can be set ahead: once it has lines, it no longer gets the month before's when it begins.",
         inputSchema: {
           month: monthArg,
           category: z.string().optional().describe('A top-level category, by name or id; or account instead'),

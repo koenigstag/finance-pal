@@ -18,7 +18,7 @@ import { Spinner } from '@/components/ui/spinner';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { parseMonthParam, toMonthParam } from '@/lib/dates';
+import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
 import { formatMoney, moneySign } from '@/lib/money';
 import { MONEY_COLORS, signColor } from '@/lib/money-colors';
 import { capitalizeFirst } from '@/lib/text';
@@ -26,6 +26,7 @@ import { cn } from '@/lib/utils';
 import { BudgetBar } from './budget-bar';
 import {
   buildBudgetView,
+  HISTORY_MONTHS,
   negate,
   targetName,
   type BudgetLineRow,
@@ -79,6 +80,10 @@ export function MonthBudget({
   // Never this one: it can't be copied into itself, should its first line land as the list loads.
   const sources = months.data?.filter((source) => source !== monthKey) ?? [];
   const monthName = (source: string) => copySourceName(source, month, i18n.language);
+  // A month still ahead gets the month before's lines on its own when it begins, if that one has
+  // any by then (see the API's BudgetAutoStartService); copying them now is only sooner.
+  const previousKey = toMonthParam(shiftMonth(month, -1));
+  const carriesOver = month > parseMonthParam(null) && sources.includes(previousKey);
 
   const view = useMemo(
     () =>
@@ -110,6 +115,9 @@ export function MonthBudget({
                 </EmptyMedia>
                 <EmptyTitle>{t('budget.empty.title')}</EmptyTitle>
                 <EmptyDescription>{onAdd ? t('budget.empty.description') : t('budget.empty.readOnly')}</EmptyDescription>
+                {carriesOver && (
+                  <EmptyDescription>{t('budget.empty.carriesOver', { month: monthName(previousKey), months: HISTORY_MONTHS })}</EmptyDescription>
+                )}
               </EmptyHeader>
               {onAdd && (
                 <EmptyContent>

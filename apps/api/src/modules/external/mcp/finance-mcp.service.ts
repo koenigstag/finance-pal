@@ -283,8 +283,10 @@ export class FinanceMcpService {
           'what is planned (dated later in the month), and what remains — below zero when the line is past its amount. For an ' +
           'account, recorded is how much its balance changed: money put in less money taken out; on a debt somebody owes back ' +
           "(owedBack), it is what came back, as the line is for getting it back. Each section's total is in the " +
-          'main currency, and notInBudget is the money in categories with no line. Months are set one at a time: a month nobody ' +
-          'set has no lines.',
+          'main currency, and notInBudget is the money in categories with no line. When a month begins (in UTC) it gets the ' +
+          "month before's lines, unless it has some already: incomes and accounts as they were, an expense category's amount " +
+          'brought to its average over the three months before, or to what is planned in the month if more. A month whose ' +
+          'month before had no lines has none.',
         inputSchema: { month: monthArg, timeZone: timeZoneArg },
         annotations: READS,
       },

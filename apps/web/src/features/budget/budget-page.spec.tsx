@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { defineAbilityFor, type MemberRole } from '@ft/shared-contracts';
 import '@/i18n';
 import type { Account } from '@/features/accounts/queries';
@@ -239,6 +239,32 @@ describe('BudgetPage', () => {
 
       expect(screen.queryByRole('button', { name: 'Copy a budget' })).toBeNull();
       expect(screen.getAllByRole('button', { name: 'Add to budget' }).length).toBeGreaterThan(0);
+    });
+
+    describe('still ahead', () => {
+      // Only the clock: the queries' own timers stay real.
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(new Date(2026, 9, 15, 12));
+      });
+      afterEach(() => vi.useRealTimers());
+
+      it('says the month before will carry into it on its own', () => {
+        render(<BudgetPage />, { wrapper: wrapper('2026-11', 'owner', ['2026-10']) });
+
+        expect(
+          screen.getAllByText(
+            'When the month begins, the October budget carries into it on its own: spending limits at the 3-month average, the rest as it is.',
+          ).length,
+        ).toBeGreaterThan(0);
+      });
+
+      it('says nothing of it when the month before has no budget to carry', () => {
+        render(<BudgetPage />, { wrapper: wrapper('2026-11', 'owner', ['2025-12']) });
+
+        expect(screen.getAllByRole('button', { name: 'Copy a budget' }).length).toBeGreaterThan(0);
+        expect(screen.queryByText(/carries into it on its own/)).toBeNull();
+      });
     });
   });
 });
