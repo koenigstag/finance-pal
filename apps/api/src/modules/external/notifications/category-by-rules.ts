@@ -32,12 +32,29 @@ export function categoryByRules(
   type: string,
   name: string,
 ): FiledUnder | null {
+  const best = ruleFor(rules, categories, type, name);
+  if (!best) {
+    return null;
+  }
+  const { category } = best;
+  return category.parentId === null
+    ? { categoryId: category.id, subcategoryId: null }
+    : { categoryId: category.parentId, subcategoryId: category.id };
+}
+
+/** The rule categoryByRules files `name` by, with its category; null when none fits. */
+export function ruleFor<R extends RuleLike>(
+  rules: readonly R[],
+  categories: readonly RuleCategoryLike[],
+  type: string,
+  name: string,
+): { rule: R; category: RuleCategoryLike } | null {
   const byId = new Map(categories.map((category) => [category.id, category]));
   const inUse = (category: RuleCategoryLike | undefined): category is RuleCategoryLike =>
     category !== undefined && !category.archived && category.type === type;
 
   const wanted = matchable(name);
-  let best: { rule: RuleLike; pattern: string; category: RuleCategoryLike } | null = null;
+  let best: { rule: R; pattern: string; category: RuleCategoryLike } | null = null;
   for (const rule of rules) {
     const category = byId.get(rule.categoryId);
     if (!inUse(category) || (category.parentId !== null && !inUse(byId.get(category.parentId)))) {
@@ -54,13 +71,7 @@ export function categoryByRules(
     }
   }
 
-  if (!best) {
-    return null;
-  }
-  const { category } = best;
-  return category.parentId === null
-    ? { categoryId: category.id, subcategoryId: null }
-    : { categoryId: category.parentId, subcategoryId: category.id };
+  return best && { rule: best.rule, category: best.category };
 }
 
 // Names as a person reads them: regardless of case, of spacing, and of whether an i was typed in

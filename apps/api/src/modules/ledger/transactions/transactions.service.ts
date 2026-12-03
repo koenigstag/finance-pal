@@ -59,6 +59,8 @@ export interface ListTransactionsFilter {
   limit?: number;
   accountId?: string;
   categoryId?: string;
+  // Only expenses and incomes filed under no category: what's left to file.
+  uncategorized?: boolean;
   tagId?: string;
   type?: (typeof TRANSACTION_TYPES)[number];
   dateFrom?: string;
@@ -138,6 +140,10 @@ export class TransactionsService {
     if (filter.categoryId) {
       // Either column: a category holds its subcategories' transactions too, in category_id.
       qb.andWhere('(t.category_id = :categoryId OR t.subcategory_id = :categoryId)', { categoryId: filter.categoryId });
+    }
+    if (filter.uncategorized) {
+      // A transfer has no category to be missing.
+      qb.andWhere("t.category_id IS NULL AND t.type <> 'transfer'");
     }
     if (filter.type) {
       qb.andWhere('t.type = :type', { type: filter.type });

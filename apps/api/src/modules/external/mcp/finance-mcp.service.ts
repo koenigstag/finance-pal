@@ -33,6 +33,7 @@ import {
   type McpContext,
 } from './mcp-tool';
 import { McpChangeTools } from './mcp-change-tools';
+import { McpFilingTools } from './mcp-filing-tools';
 import { McpSeriesTools } from './mcp-series-tools';
 import { McpWriteTools } from './mcp-write-tools';
 
@@ -62,6 +63,7 @@ export class FinanceMcpService {
     private readonly lookup: ExternalLookupService,
     private readonly writes: McpWriteTools,
     private readonly seriesTools: McpSeriesTools,
+    private readonly filingTools: McpFilingTools,
     private readonly changeTools: McpChangeTools,
   ) {}
 
@@ -96,11 +98,12 @@ export class FinanceMcpService {
     if (can(context, 'budgets:read')) {
       this.addBudgetTools(server, context);
     }
-    // The tools that write are kept as changes, which can be batched and undone; the series' list
-    // comes along with them, and is offered as it is.
+    // The tools that write are kept as changes, which can be batched and undone; the lists of
+    // series and of category rules come along with them, and are offered as they are.
     const collected = collectTools((registry) => {
       this.writes.register(registry, context);
       this.seriesTools.register(registry, context);
+      this.filingTools.register(registry, context);
     });
     for (const tool of collected.filter((tool) => tool.config.annotations?.readOnlyHint)) {
       server.registerTool(tool.name, tool.config, tool.handler);
@@ -160,7 +163,8 @@ export class FinanceMcpService {
       {
         title: 'Search transactions',
         description:
-          'Transactions, newest first, a page at a time, filtered by any of: dates, type, account, category, text in the note, amount. ' +
+          'Transactions, newest first, a page at a time, filtered by any of: dates, type, account, category (or none), text in the ' +
+          'note, amount. ' +
           'Each one comes with its account and category names, its local date and time, and planned: true when it is dated later ' +
           '(scheduled, not happened yet). A transfer moves money between two accounts: received is what arrived when their currencies differ. ' +
           'amountFrom says how the app works the amount out, when it does: a percentage of a fixed amount or of the account balance, ' +
@@ -177,6 +181,10 @@ export class FinanceMcpService {
             .string()
             .optional()
             .describe('A category or subcategory, by name or id. A category takes in its subcategories'),
+          uncategorized: z
+            .boolean()
+            .optional()
+            .describe('Only expenses and incomes in no category: what is left to file. Not with category'),
           note: z.string().optional().describe('Text the note contains, ignoring case'),
           amountMin: amountArg
             .optional()
@@ -205,12 +213,16 @@ export class FinanceMcpService {
         const accounts = await this.lookup.accountsOf(groupId);
         const categories = await this.lookup.categoriesOf(groupId);
         const series = await this.lookup.seriesOf(groupId);
+        if (args.uncategorized && args.category) {
+          throw new ToolInputError('Name a category, or ask for uncategorized ones, not both');
+        }
         const page = await this.transactions.list(userId, groupId, {
           dateFrom: args.from ? readBound(args.from, timeZone, 'start').toISOString() : undefined,
           dateTo: args.to ? readBound(args.to, timeZone, 'end').toISOString() : undefined,
           type: args.type,
           accountId: args.account ? findByNameOrId(accounts, args.account, 'account').id : undefined,
           categoryId: args.category ? findByNameOrId(categories, args.category, 'category').id : undefined,
+          uncategorized: args.uncategorized,
           search: args.note,
           amountMin: args.amountMin !== undefined ? amountOf(args.amountMin, 'amountMin') : undefined,
           amountAbove: args.amountAbove !== undefined ? amountOf(args.amountAbove, 'amountAbove') : undefined,
@@ -281,9 +293,12 @@ export class FinanceMcpService {
           "A month's budget as the app's budget page shows it. Each line is an amount meant for an expense or income category " +
           '(its subcategories count toward it) or for a savings or debt account, beside what was recorded against it so far, ' +
           'what is planned (dated later in the month), and what remains — below zero when the line is past its amount. For an ' +
-          "account, recorded is how much its balance changed: money put in less money taken out. Each section's total is in the " +
-          'main currency, and notInBudget is the money in categories with no line. Months are set one at a time: a month nobody ' +
-          'set has no lines.',
+          'account, recorded is how much its balance changed: money put in less money taken out; on a debt somebody owes back ' +
+          "(owedBack), it is what came back, as the line is for getting it back. Each section's total is in the " +
+          'main currency, and notInBudget is the money in categories with no line. When a month begins (in UTC) it gets the ' +
+          "month before's lines, unless it has some already: incomes and accounts as they were, an expense category's amount " +
+          'brought to its average over the three months before, or to what is planned in the month if more. A month whose ' +
+          'month before had no lines has none.',
         inputSchema: { month: monthArg, timeZone: timeZoneArg },
         annotations: READS,
       },
@@ -295,7 +310,8 @@ export class FinanceMcpService {
         const { userId, groupId } = context.apiKey;
         const lines = await this.budgets.list(userId, groupId, month);
         const totals = await this.budgets.totals(userId, groupId, period.from.toISOString(), period.to.toISOString());
-        const names = { categories: await this.lookup.categoriesOf(groupId), accounts: await this.lookup.accountsOf(groupId) };
+        // Archived ones too: a line can belong to one put away since.
+        const names = { categories: await this.lookup.categoriesOf(groupId), accounts: await this.accounts.list(userId, groupId, true) };
         return { month, timeZone, currency: report.codeOf(report.mainCurrencyId), ...budgetReport(lines, totals, names, report) };
       }),
     );
@@ -341,9 +357,12 @@ function instructionsFor(context: McpContext): string {
   const { groupName, timeZone, mainCurrencyId, currencies, apiKey } = context;
   const main = mainCurrencyId === null ? null : currencies.of(mainCurrencyId);
   const writes = apiKey.scopes.some((scope) => !scope.endsWith(':read'));
+  const filing = can(context, 'filing:update')
+    ? ', all but their category: categorize_transactions files them, as the person asks or as their notes say'
+    : '';
   const lines = [
     writes
-      ? `Finance Pal, a money tracker. These tools work in the group "${groupName}", as its member who connected them. Some of them change it: add, update and delete what the person asks for, and say what you changed. Transactions can only be added, changed or deleted while planned, dated after now; ones that already happened are the person's to change in the app.`
+      ? `Finance Pal, a money tracker. These tools work in the group "${groupName}", as its member who connected them. Some of them change it: add, update and delete what the person asks for, and say what you changed. Transactions can only be added, changed or deleted while planned, dated after now; ones that already happened are the person's to change in the app${filing}.`
       : `Finance Pal, a money tracker. These tools read the group "${groupName}", as its member who connected them sees it, and change nothing.`,
     'Amounts are decimal strings, each beside its currency (an ISO 4217 code).' +
       (main ? ` Totals are in the main currency, ${main}, converted at current rates; a currency with no rate is left out of a total and named in currenciesWithoutRate.` : ''),

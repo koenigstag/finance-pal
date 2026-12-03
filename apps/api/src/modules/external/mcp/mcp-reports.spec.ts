@@ -146,7 +146,7 @@ describe('budgetReport', () => {
         ],
         accounts: [{ accountId: piggy.id, recorded: '40.00', planned: '0' }],
       },
-      { categories: [groceries, cafe, salary], accounts: [piggy] },
+      { categories: [groceries, cafe, salary], accounts: [withBalance(piggy, '40.00')] },
       context(),
     );
 
@@ -181,6 +181,29 @@ describe('budgetReport', () => {
     });
     expect(savings.total).toEqual({ budgeted: '4100.00', recorded: '1640.00', currency: 'UAH' });
     expect(income.lines[0]).toMatchObject({ recorded: '0.00', remaining: '50000.00', usedOfBudget: '0.0%' });
+  });
+
+  it('counts what came back on a loan somebody owes, as the budget page does, and a loan paid off as it is', () => {
+    const lent = account('Lent', 'debt', UAH);
+    const mortgage = account('Mortgage', 'debt', UAH);
+    const report = budgetReport(
+      [line({ accountId: lent.id }, '1000'), line({ accountId: mortgage.id }, '5000')],
+      {
+        categories: [],
+        accounts: [
+          { accountId: lent.id, recorded: '-400.00', planned: '-100.00' },
+          { accountId: mortgage.id, recorded: '2000.00', planned: '0' },
+        ],
+      },
+      { categories: [], accounts: [withBalance(lent, '2600.00'), withBalance(mortgage, '-58000.00')] },
+      context(),
+    );
+
+    const [debt] = report.sections;
+    expect(debt.lines).toEqual([
+      { name: 'Lent', budgeted: '1000', recorded: '400.00', planned: '100.00', remaining: '500.00', currency: 'UAH', usedOfBudget: '40.0%', owedBack: true },
+      { name: 'Mortgage', budgeted: '5000', recorded: '2000.00', planned: '0.00', remaining: '3000.00', currency: 'UAH', usedOfBudget: '40.0%' },
+    ]);
   });
 
   it('reports a month nobody budgeted by what was spent in it', () => {

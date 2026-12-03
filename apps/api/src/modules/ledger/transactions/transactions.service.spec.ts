@@ -70,6 +70,13 @@ describe('TransactionsService.list', () => {
     );
   });
 
+  it('finds the expenses and incomes in no category, transfers aside', async () => {
+    expect(await whereOf({ uncategorized: true })).toEqual({
+      sql: "t.group_id = :groupId AND t.category_id IS NULL AND t.type <> 'transfer'",
+      params: { groupId: GROUP },
+    });
+  });
+
   it('finds an amount between two bounds, on either figure a transaction shows', async () => {
     const { sql, params } = await whereOf({ amountMin: '100', amountMax: '250.50' });
     expect(sql).toBe(

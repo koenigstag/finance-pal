@@ -99,57 +99,25 @@ export function buildBudgetView({
 
   const categoriesById = new Map(categories.map((category) => [category.id, category]));
   const accountsById = new Map(accounts.map((account) => [account.id, account]));
-  // A category's money in each currency it was recorded in, by category id ('' for none) and type.
-  const categoryMoney = new Map<string, BudgetTotals['categories']>();
-  for (const row of totals.categories) {
-    const key = `${row.categoryId ?? ''}|${row.type}`;
-    categoryMoney.set(key, [...(categoryMoney.get(key) ?? []), row]);
-  }
-  const accountMoney = new Map(totals.accounts.map((row) => [row.accountId, row]));
+  const money = indexMonth(totals);
+  const { categories: categoryMoney } = money;
 
   const rows: { kind: BudgetSectionKind; row: BudgetLineRow }[] = [];
   for (const line of lines) {
     const category = line.categoryId ? categoriesById.get(line.categoryId) : undefined;
     const account = line.accountId ? accountsById.get(line.accountId) : undefined;
-    let kind: BudgetSectionKind;
     let target: BudgetTarget;
-    let recorded: string;
-    let planned: string;
-    let incoming = false;
     if (category) {
-      const money = categoryMoney.get(`${category.id}|${category.type}`) ?? [];
-      kind = category.type;
       target = { type: 'category', category };
-      recorded = sumConverted(
-        money.map((row) => ({ amount: row.recorded, currencyId: row.currencyId })),
-        line.currencyId,
-      );
-      planned = sumConverted(
-        money.map((row) => ({ amount: row.planned, currencyId: row.currencyId })),
-        line.currencyId,
-      );
     } else if (account && account.type !== 'regular') {
-      const money = accountMoney.get(account.id);
-      kind = account.type;
       target = { type: 'account', account };
-      recorded = convert(money?.recorded ?? '0', account.currencyId, line.currencyId) ?? '0';
-      planned = convert(money?.planned ?? '0', account.currencyId, line.currencyId) ?? '0';
-      // Somebody owes the user, as the account's actions read it, so the line is for getting it
-      // back. Settled since, the month's own money tells: it came out of the account.
-      const balance = moneySign(account.balance);
-      incoming =
-        account.type === 'debt' &&
-        (balance > 0 || (balance === 0 && moneySign(sumMoney([money?.recorded ?? '0', money?.planned ?? '0'])) < 0));
-      if (incoming) {
-        recorded = negate(recorded);
-        planned = negate(planned);
-      }
     } else {
       // Gone from the lists since (the API deletes a line along with what it's for): nothing to show.
       continue;
     }
+    const { recorded, planned, incoming } = targetMoney(target, money, line.currencyId, convert);
     rows.push({
-      kind,
+      kind: sectionOf(target),
       row: {
         line,
         target,
@@ -203,6 +171,114 @@ export function buildBudgetView({
         ]);
 
   return { sections, available, missingCurrencyIds: [...missing] };
+}
+
+/** How many months gone by a line's amount is suggested from. */
+export const HISTORY_MONTHS = 3;
+
+export interface BudgetHistory {
+  // What the last of the months had, and what they had on average, in whole units of the line's
+  // currency: amounts to start the line from. Null unless above zero, as a line's amount must be.
+  last: string | null;
+  average: string | null;
+  // Nothing at all moved for it in any of them: a line for it may be one money never reaches.
+  empty: boolean;
+}
+
+/**
+ * What a line for `target` would have measured in the months before the one being budgeted
+ * (`months`, oldest first), recorded and planned together, in `currencyId`: the last month's figure
+ * and their average. A currency without a rate counts as nothing here, the suggestion being only
+ * that.
+ */
+export function budgetHistory({
+  target,
+  months,
+  currencyId,
+  rate,
+}: {
+  target: BudgetTarget;
+  months: BudgetTotals[];
+  currencyId: number;
+  rate: BudgetViewInput['rate'];
+}): BudgetHistory {
+  const convert: Convert = (amount, from, to) => {
+    const found = from === to ? '1' : rate(from, to);
+    return found === null ? null : convertMoney(amount, found);
+  };
+  const figures = months.map((totals) => {
+    const { recorded, planned } = targetMoney(target, indexMonth(totals), currencyId, convert);
+    return sumMoney([recorded, planned]);
+  });
+  const positive = (amount: string) => (moneySign(amount) > 0 ? amount : null);
+  const last = figures.at(-1);
+  return {
+    last: last === undefined ? null : positive(wholeShare(last, 1)),
+    average: figures.length === 0 ? null : positive(wholeShare(sumMoney(['0', ...figures]), figures.length)),
+    empty: figures.every((figure) => moneySign(figure) === 0),
+  };
+}
+
+// An amount in one currency valued in another, or null without a rate.
+type Convert = (amount: string, from: number, to: number) => string | null;
+
+// A month's money by what it went to.
+interface MonthMoney {
+  // A category's in each currency it was recorded in, by category id ('' for none) and type.
+  categories: Map<string, BudgetTotals['categories']>;
+  // How much each account's balance changed, in its own currency.
+  accounts: Map<string, BudgetTotals['accounts'][number]>;
+}
+
+function indexMonth(totals: BudgetTotals): MonthMoney {
+  const categories = new Map<string, BudgetTotals['categories']>();
+  for (const row of totals.categories) {
+    const key = `${row.categoryId ?? ''}|${row.type}`;
+    categories.set(key, [...(categories.get(key) ?? []), row]);
+  }
+  return { categories, accounts: new Map(totals.accounts.map((row) => [row.accountId, row])) };
+}
+
+/**
+ * What a line for `target` measures in a month, in `currencyId`: the category's money, or how much
+ * the account's balance changed. A loan somebody owes back is `incoming`: its line counts what came
+ * out of the account, so its figures are turned round.
+ */
+function targetMoney(
+  target: BudgetTarget,
+  money: MonthMoney,
+  currencyId: number,
+  convert: Convert,
+): { recorded: string; planned: string; incoming: boolean } {
+  if (target.type === 'category') {
+    const rows = money.categories.get(`${target.category.id}|${target.category.type}`) ?? [];
+    const sum = (pick: (row: BudgetTotals['categories'][number]) => string) =>
+      sumMoney(['0', ...rows.map((row) => convert(pick(row), row.currencyId, currencyId) ?? '0')]);
+    return { recorded: sum((row) => row.recorded), planned: sum((row) => row.planned), incoming: false };
+  }
+  const { account } = target;
+  const moved = money.accounts.get(account.id);
+  const recorded = convert(moved?.recorded ?? '0', account.currencyId, currencyId) ?? '0';
+  const planned = convert(moved?.planned ?? '0', account.currencyId, currencyId) ?? '0';
+  // Somebody owes the user, as the account's actions read it, so the line is for getting it back.
+  // Settled since, the month's own money tells: it came out of the account.
+  const balance = moneySign(account.balance);
+  const incoming =
+    account.type === 'debt' &&
+    (balance > 0 || (balance === 0 && moneySign(sumMoney([moved?.recorded ?? '0', moved?.planned ?? '0'])) < 0));
+  return incoming ? { recorded: negate(recorded), planned: negate(planned), incoming } : { recorded, planned, incoming };
+}
+
+// `amount` shared out `count` ways, to the nearest whole unit (a half away from zero). Integers
+// throughout, as the rest of the money arithmetic is.
+function wholeShare(amount: string, count: number): string {
+  const trimmed = amount.trim();
+  const negative = trimmed.startsWith('-');
+  const [whole, fraction = ''] = trimmed.replace(/^[-+]/, '').split('.');
+  const units = BigInt(`${whole || '0'}${fraction}`);
+  const divisor = BigInt(count) * 10n ** BigInt(fraction.length);
+  const rounded = (units * 2n + divisor) / (2n * divisor);
+  return `${negative && rounded > 0n ? '-' : ''}${rounded}`;
 }
 
 function unbudgetedRows(

@@ -166,16 +166,18 @@ const SECTION_ORDER: readonly BudgetSection[] = ['expense', 'savings', 'debt', '
 /**
  * A month's budget as the budget page shows it: each line beside what was recorded and planned
  * against it, in the line's currency; per section, what the lines add up to in the main currency,
- * and for expenses and income, where money went that nothing was budgeted for.
+ * and for expenses and income, where money went that nothing was budgeted for. A debt line for a
+ * loan somebody owes back counts what came back, as the page counts it, and says so (owedBack).
  */
 export function budgetReport(
   lines: Budget[],
   totals: BudgetTotals,
-  { categories, accounts }: { categories: Category[]; accounts: Account[] },
+  // Accounts with their balances up to now, which tell a loan owed back from one being paid off.
+  { categories, accounts }: { categories: Category[]; accounts: AccountWithBalance[] },
   { codeOf, mainCurrencyId, converter }: ReportContext,
 ) {
   const categoriesById = new Map(categories.map((category) => [category.id, category]));
-  const accountsById = new Map(accounts.map((account) => [account.id, account]));
+  const accountsById = new Map(accounts.map((entry) => [entry.account.id, entry]));
   const categoryMoney = new Map<string, BudgetTotals['categories']>();
   for (const row of totals.categories) {
     const key = `${row.categoryId ?? ''}|${row.type}`;
@@ -183,20 +185,28 @@ export function budgetReport(
   }
   const accountMoney = new Map(totals.accounts.map((row) => [row.accountId, row]));
 
-  const rows: { section: BudgetSection; sortOrder: number; line: Budget; row: ReturnType<typeof lineRow> }[] = [];
+  const rows: { section: BudgetSection; sortOrder: number; line: Budget; row: ReturnType<typeof lineRow> & { owedBack?: true } }[] = [];
   for (const line of lines) {
     const category = line.categoryId ? categoriesById.get(line.categoryId) : undefined;
-    const account = line.accountId ? accountsById.get(line.accountId) : undefined;
+    const { account, balance } = (line.accountId ? accountsById.get(line.accountId) : undefined) ?? {};
     if (category) {
       const money = categoryMoney.get(`${category.id}|${category.type}`) ?? [];
       const recorded = converter.sum(money.map((row) => ({ amount: row.recorded, currencyId: row.currencyId })), line.currencyId);
       const planned = converter.sum(money.map((row) => ({ amount: row.planned, currencyId: row.currencyId })), line.currencyId);
       rows.push({ section: category.type, sortOrder: category.sortOrder, line, row: lineRow(category.name, line, recorded, planned, codeOf) });
-    } else if (account && account.type !== 'regular') {
+    } else if (account && balance !== undefined && account.type !== 'regular') {
       const money = accountMoney.get(account.id);
       const recorded = converter.convert(money?.recorded ?? '0', account.currencyId, line.currencyId) ?? '0';
       const planned = converter.convert(money?.planned ?? '0', account.currencyId, line.currencyId) ?? '0';
-      rows.push({ section: account.type, sortOrder: account.sortOrder, line, row: lineRow(account.name, line, recorded, planned, codeOf) });
+      // The budget page's rule: somebody owes the user, so the line is for getting it back. Settled
+      // since, the month's own money tells: it came out of the account.
+      const owedBack =
+        account.type === 'debt' &&
+        (signOf(balance) > 0 || (signOf(balance) === 0 && signOf(sumMoney([money?.recorded ?? '0', money?.planned ?? '0'])) < 0));
+      const row = owedBack
+        ? { ...lineRow(account.name, line, negate(recorded), negate(planned), codeOf), owedBack: true as const }
+        : lineRow(account.name, line, recorded, planned, codeOf);
+      rows.push({ section: account.type, sortOrder: account.sortOrder, line, row });
     }
     // Otherwise what the line was for is gone (its line goes with it): nothing to report.
   }
@@ -287,6 +297,14 @@ function unbudgeted(
 
 function negate(amount: string): string {
   return amount.startsWith('-') ? amount.slice(1) : `-${amount}`;
+}
+
+// The sign of a money string, read from its text: "-0.00" and "0" are zero.
+function signOf(amount: string): -1 | 0 | 1 {
+  if (!/[1-9]/.test(amount)) {
+    return 0;
+  }
+  return amount.trim().startsWith('-') ? -1 : 1;
 }
 
 // A part of a whole as a percentage with one decimal, "23.4%"; null when there's no whole to take it of.

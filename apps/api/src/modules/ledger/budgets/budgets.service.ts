@@ -60,8 +60,9 @@ const ACCOUNT_TOTALS_SQL = `
 `;
 
 // A month's lines that can still be copied, as create checks a line: a top-level category, a debt or
-// savings account, none of them archived or deleted.
-const COPYABLE_LINES = `
+// savings account, none of them archived or deleted. The scheduler carries a month's into the next
+// by the same rule (see BudgetAutoStartService).
+export const COPYABLE_LINES = `
   FROM budgets b
   LEFT JOIN categories c ON c.id = b.category_id
   LEFT JOIN accounts a ON a.id = b.account_id
@@ -94,8 +95,9 @@ const COPY_LINES_SQL = `
 
 /**
  * A group's budget, a month at a time: how much is meant to be spent from each expense category,
- * received into each income category, and put into each debt or savings account. Nothing carries
- * over from one month to the next on its own; a month can be started as a copy of another one.
+ * received into each income category, and put into each debt or savings account. When a month
+ * begins, the scheduler carries the month before's lines into it (see BudgetAutoStartService),
+ * unless somebody set it up already; any month can also be started as a copy of another one.
  * Lines follow the ledger's own rule, as the table's RLS policies
  * do too: anyone in the group sees them, and anyone who may record money in it may change them.
  */
