@@ -4,6 +4,7 @@ import {
   formatMoney,
   formatPercentage,
   isValidAmountInput,
+  maskMoney,
   moneySign,
   parsePercentageInput,
   percentOf,
@@ -70,6 +71,34 @@ describe('formatMoney', () => {
 
   it('falls back to a plain number without a currency', () => {
     expect(formatMoney('3', undefined, 'en-US')).toBe('3.00');
+  });
+});
+
+describe('maskMoney', () => {
+  it('hides the figure, keeping the currency where the locale puts it', () => {
+    expect(maskMoney('1234.5', 'UAH', 'en-US', { currencyDisplay: 'narrowSymbol' })).toBe('₴••••');
+    // Intl puts a no-break space between the figure and the sign in Ukrainian and Russian.
+    expect(maskMoney('1234.5', 'UAH', 'uk', { currencyDisplay: 'narrowSymbol' })).toBe('••••\u00a0₴');
+    expect(maskMoney('1234.5', 'USD', 'ru')).toBe('••••\u00a0$');
+  });
+
+  it('reads the same for any amount, so the mask hints at no size', () => {
+    const masks = ['0', '7.5', '1234.5', '99999999.99'].map((amount) => maskMoney(amount, 'EUR', 'en-US'));
+    expect(new Set(masks).size).toBe(1);
+  });
+
+  it('keeps the sign, as the screen shows money going out', () => {
+    expect(maskMoney('-20', 'EUR', 'en-US')).toBe('-€••••');
+  });
+
+  it('masks a plain number without a currency', () => {
+    expect(maskMoney('3', undefined, 'en-US')).toBe('••••');
+  });
+
+  it('leaves no digit behind', () => {
+    for (const locale of ['en', 'uk', 'ru']) {
+      expect(maskMoney('-1234567.89', 'UAH', locale, { currencyDisplay: 'narrowSymbol' })).not.toMatch(/\d/);
+    }
   });
 });
 

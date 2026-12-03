@@ -12,6 +12,7 @@ function toProfileDto(profile: Profile) {
     mainCurrencyId: profile.mainCurrencyId,
     language: profile.language,
     exchangeRates: profile.exchangeRates,
+    hidePushAmounts: profile.hidePushAmounts,
   };
 }
 

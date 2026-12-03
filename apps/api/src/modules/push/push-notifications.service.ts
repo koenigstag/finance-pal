@@ -217,8 +217,8 @@ export class PushNotificationsService {
 
   private async deliverOne(target: PushTarget, message: PushMessage): Promise<'sent' | 'gone' | 'failed'> {
     // Written for whoever receives it, not whoever set it off: two people in one group may well
-    // read the app in different languages.
-    const result = await this.sender.send(target, renderPushMessage(message, target.language));
+    // read the app in different languages, and only one of them may want the amounts left out.
+    const result = await this.sender.send(target, renderPushMessage(message, target.language, { hideAmounts: target.hideAmounts }));
     if (result !== 'failed') {
       await this.subscriptions.recordDelivery(target.subscriptionId, result === 'gone');
     }

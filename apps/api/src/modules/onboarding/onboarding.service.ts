@@ -18,6 +18,7 @@ export interface ProfileUpdate {
   mainCurrencyId?: number;
   language?: string;
   exchangeRates?: Record<string, string> | null;
+  hidePushAmounts?: boolean;
 }
 
 export interface SeedResult {
@@ -70,6 +71,7 @@ export class OnboardingService {
         displayName: patch.displayName ?? null,
         startDayOfWeek: patch.startDayOfWeek ?? null,
         exchangeRates: patch.exchangeRates ?? null,
+        hidePushAmounts: patch.hidePushAmounts ?? false,
       }),
     );
   }

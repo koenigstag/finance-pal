@@ -30,6 +30,7 @@ import { createOauthCodes } from './20261012200000-create-oauth-codes.js';
 import { addRecurringRuleEndsOn } from './20261013160000-add-recurring-rule-ends-on.js';
 import { createChangeSets } from './20261013180000-create-change-sets.js';
 import { createGroupInvites } from './20261203120000-create-group-invites.js';
+import { addProfileHidePushAmounts } from './20261204120000-add-profile-hide-push-amounts.js';
 
 export const migrations: readonly Migration[] = [
   createAuthTables,
@@ -68,6 +69,7 @@ export const migrations: readonly Migration[] = [
   addRecurringRuleEndsOn,
   createChangeSets,
   createGroupInvites,
+  addProfileHidePushAmounts,
 ];
 
 export * from './migration.interface.js';

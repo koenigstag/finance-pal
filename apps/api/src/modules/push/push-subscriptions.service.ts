@@ -22,6 +22,7 @@ interface TargetRow {
   p256dh: string;
   auth: string;
   language: string;
+  hide_amounts: boolean;
 }
 
 /**
@@ -111,5 +112,6 @@ function toTarget(row: TargetRow): PushTarget {
     p256dh: row.p256dh,
     auth: row.auth,
     language: row.language,
+    hideAmounts: row.hide_amounts,
   };
 }

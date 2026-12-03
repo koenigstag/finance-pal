@@ -122,6 +122,50 @@ describe('renderPushMessage', () => {
     expect(renderPushMessage(joined, 'en').tag).not.toBe(renderPushMessage({ ...joined, actor: 'Oleh' }, 'en').tag);
   });
 
+  describe('with amounts hidden', () => {
+    const planned: PushMessage = {
+      kind: 'planned.recorded',
+      groupId: GROUP_ID,
+      groupName: 'Household',
+      type: 'income',
+      amount: '12000.00',
+      currency: 'UAH',
+    };
+    const hidden = { hideAmounts: true };
+
+    it('says what was recorded and by whom, without the amount, in each language', () => {
+      expect(renderPushMessage(recorded, 'en', hidden).body).toBe('Anna recorded an expense');
+      expect(renderPushMessage({ ...recorded, type: 'transfer' }, 'uk', hidden).body).toBe('Anna записав(ла) переказ');
+      expect(renderPushMessage({ ...recorded, type: 'income', actor: null }, 'ru', hidden).body).toBe('Кто-то записал(а) доход');
+    });
+
+    it('tells of a planned transaction without its amount', () => {
+      expect(renderPushMessage(planned, 'en', hidden).body).toBe('A planned income was recorded');
+      expect(renderPushMessage(planned, 'uk', hidden).body).toBe('Запланований дохід записано');
+      expect(renderPushMessage(planned, 'ru', hidden).body).toBe('Запланированный доход добавлен');
+    });
+
+    it('leaves no figure of the amount anywhere in the notification', () => {
+      for (const language of ['en', 'uk', 'ru']) {
+        for (const message of [recorded, planned]) {
+          const payload = renderPushMessage(message, language, hidden);
+          expect(JSON.stringify(payload)).not.toMatch(/450|12\s?000|₴|UAH/);
+        }
+      }
+    });
+
+    it('keeps the title, the link and the tag', () => {
+      const shown = renderPushMessage(recorded, 'en');
+      const masked = renderPushMessage(recorded, 'en', hidden);
+
+      expect({ ...masked, body: shown.body }).toEqual(shown);
+    });
+
+    it('still shows the amounts to everyone else', () => {
+      expect(renderPushMessage(recorded, 'en', { hideAmounts: false }).body).toMatch(/450/);
+    });
+  });
+
   it('opens the app where it was left for the test notification', () => {
     expect(renderPushMessage({ kind: 'push.test' }, 'en').path).toBeUndefined();
     expect(renderPushMessage({ kind: 'push.test' }, 'ru').body).toMatch(/Уведомления/);

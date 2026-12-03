@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useCurrencyCodes, useRates } from '@/features/currencies/queries';
 import { useProfile } from '@/features/profile/queries';
-import { convertMoney, formatMoney, moneySign, sumMoney } from '@/lib/money';
+import { convertMoney, moneySign, sumMoney } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { signColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import { useAccounts } from './queries';
@@ -15,7 +16,8 @@ import { useAccounts } from './queries';
  * rates: a sum that quietly left some accounts out would read as the whole.
  */
 export function AccountsTotal({ groupId, className }: { groupId: string; className?: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
+  const formatAmount = useFormatMoney();
   const accounts = useAccounts(groupId);
   const profile = useProfile();
   const currencyCodes = useCurrencyCodes();
@@ -41,7 +43,7 @@ export function AccountsTotal({ groupId, className }: { groupId: string; classNa
     <div className={cn('flex min-w-0 flex-col items-center leading-tight', className)}>
       <span className="truncate text-xs text-muted-foreground">{t('accounts.total')}</span>
       <span className={cn('truncate font-semibold tabular-nums', signColor(moneySign(total)))}>
-        {formatMoney(total, currencyCodes.get(currencyId), i18n.language, { currencyDisplay: 'narrowSymbol' })}
+        {formatAmount(total, currencyCodes.get(currencyId), { currencyDisplay: 'narrowSymbol' })}
       </span>
     </div>
   );

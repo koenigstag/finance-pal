@@ -39,6 +39,10 @@ export class Profile {
   @Column({ type: 'jsonb', name: 'exchange_rates', nullable: true })
   exchangeRates!: Record<string, string> | null;
 
+  // Push notifications say what happened without the sums, on every device of the person's.
+  @Column({ type: 'boolean', name: 'hide_push_amounts', default: false })
+  hidePushAmounts!: boolean;
+
   @CreateDateColumn({ type: 'timestamptz', name: 'created_at' })
   createdAt!: Date;
 }

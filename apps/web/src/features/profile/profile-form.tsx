@@ -20,8 +20,9 @@ const profileFormSchema = profileSchema
     startDayOfWeek: z.number().int().min(0).max(6),
     language: z.enum(SUPPORTED_LANGUAGES),
   })
-  // Exchange rates belong to the profile but are edited in their own card, not this form.
-  .omit({ exchangeRates: true });
+  // Exchange rates belong to the profile but are edited in their own card, not this form, and
+  // hiding amounts in notifications is a switch on the notifications page.
+  .omit({ exchangeRates: true, hidePushAmounts: true });
 
 export type ProfileFormValues = z.infer<typeof profileFormSchema>;
 

@@ -12,7 +12,8 @@ import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { formatPeriod, periodKey, type Period } from '@/features/period/period';
-import { formatMoney, moneySign } from '@/lib/money';
+import { moneySign } from '@/lib/money';
+import { useFormatMoney } from '@/lib/use-money';
 import { signColor } from '@/lib/money-colors';
 import { FlowChart } from './flow-chart';
 import { buildFlow } from './flow-model';
@@ -74,7 +75,7 @@ function FlowBody({
   rate,
   onSelect,
 }: Omit<FlowDialogProps, 'open' | 'onOpenChange'> & { periodName: string }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
   // The overview has the period already: this is the same query, answered from what it holds.
   const days = useOverviewDays(groupId, period);
@@ -90,8 +91,9 @@ function FlowBody({
     [days.data, key, today, categories, accounts, mainCurrencyId, rate],
   );
   const graph = useMemo(() => (view ? buildFlow(view) : null), [view]);
+  const formatAmount = useFormatMoney();
   const money = (amount: string) =>
-    formatMoney(amount, currencyCodes.get(mainCurrencyId ?? -1), i18n.language, { currencyDisplay: 'narrowSymbol' });
+    formatAmount(amount, currencyCodes.get(mainCurrencyId ?? -1), { currencyDisplay: 'narrowSymbol' });
 
   if (days.isPending || (days.isSuccess && !graph)) {
     return <Spinner className="mx-auto size-6 text-muted-foreground" />;
