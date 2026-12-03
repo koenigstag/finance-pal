@@ -46,7 +46,7 @@ export function topicFor(message: PushMessage): PushTopic | null {
 
 // Languages the API can write a notification in. Anything else a profile holds falls back to
 // English rather than showing a key or an empty line.
-const LANGUAGES = ['en', 'ru'] as const;
+const LANGUAGES = ['en', 'uk', 'ru'] as const;
 type Language = (typeof LANGUAGES)[number];
 
 interface PushStrings {
@@ -75,6 +75,21 @@ const STRINGS: Record<Language, PushStrings> = {
     },
     memberAdded: (actor) => `${actor} added you to this group`,
     test: { title: 'Finance Pal', body: 'Notifications are working on this device.' },
+  },
+  uk: {
+    someone: 'Хтось',
+    recorded: {
+      expense: (actor, amount) => `${actor} витратив(ла) ${amount}`,
+      income: (actor, amount) => `${actor} отримав(ла) ${amount}`,
+      transfer: (actor, amount) => `${actor} переказав(ла) ${amount}`,
+    },
+    planned: {
+      expense: (amount) => `Заплановану витрату ${amount} записано`,
+      income: (amount) => `Запланований дохід ${amount} записано`,
+      transfer: (amount) => `Запланований переказ ${amount} записано`,
+    },
+    memberAdded: (actor) => `${actor} додав(ла) вас до цієї групи`,
+    test: { title: 'Finance Pal', body: 'Сповіщення на цьому пристрої працюють.' },
   },
   ru: {
     someone: 'Кто-то',

@@ -5,6 +5,8 @@ describe('currencyCodeForLocale', () => {
   it.each([
     ['ru', 'RUB'],
     ['ru-RU', 'RUB'],
+    ['uk', 'UAH'],
+    ['uk-UA', 'UAH'],
     ['en', 'USD'],
     ['en-US', 'USD'],
     ['en-GB', 'GBP'],
