@@ -41,6 +41,22 @@ export class BudgetsController {
     });
   }
 
+  @TsRestHandler(budgetsContract.months)
+  months(@CurrentUser() user?: RequestUser) {
+    return tsRestHandler(budgetsContract.months, async ({ params }) => {
+      const months = await this.budgets.copyableMonths(requireUser(user).id, params.groupId);
+      return { status: 200 as const, body: months };
+    });
+  }
+
+  @TsRestHandler(budgetsContract.copy)
+  copy(@CurrentUser() user?: RequestUser) {
+    return tsRestHandler(budgetsContract.copy, async ({ params, body }) => {
+      const budgets = await this.budgets.copy(requireUser(user).id, params.groupId, body.from, body.to);
+      return { status: 201 as const, body: budgets.map(toDto) };
+    });
+  }
+
   @TsRestHandler(budgetsContract.create)
   create(@CurrentUser() user?: RequestUser) {
     return tsRestHandler(budgetsContract.create, async ({ params, body }) => {

@@ -37,6 +37,11 @@ const createBudgetBodySchema = z.object({
   amount: moneySchema,
 });
 
+const copyBudgetBodySchema = z.object({
+  from: budgetMonthSchema,
+  to: budgetMonthSchema,
+});
+
 /**
  * What moved in a stretch of time, for measuring a budget against. Recorded is what is dated up to
  * now, planned what is dated later (scheduled transactions, a series' next occurrence).
@@ -85,6 +90,25 @@ export const budgetsContract = c.router(
       query: z.object({ dateFrom: z.string().datetime(), dateTo: z.string().datetime() }),
       responses: { 200: budgetTotalsSchema, 404: errorSchema },
       summary: 'What was spent and received by category, and put into each account, between two moments',
+    },
+    months: {
+      method: 'GET',
+      path: '/groups/:groupId/budgets/months',
+      pathParams: groupPathParams,
+      // Latest first. Only months with a line copy would copy: one for a category or account still
+      // budgetable.
+      responses: { 200: z.array(budgetMonthSchema), 404: errorSchema },
+      summary: 'The months a budget can be copied from',
+    },
+    copy: {
+      method: 'POST',
+      path: '/groups/:groupId/budgets/copy',
+      pathParams: groupPathParams,
+      body: copyBudgetBodySchema,
+      // The lines it added, which may be none.
+      responses: { 201: z.array(budgetSchema), 400: errorSchema, 403: errorSchema, 404: errorSchema },
+      summary:
+        "Copy a month's lines into another, amounts and all: those the other month doesn't have yet, for categories and accounts still budgetable",
     },
     create: {
       method: 'POST',
