@@ -1,5 +1,5 @@
 import type { MonobankStatementItem } from '@ft/api-database';
-import { noteOf, sameMoney, settledFrom } from './statement-importer';
+import { noteOf, openingBalanceNote, sameMoney, settledFrom } from './statement-importer';
 
 const UAH = 980;
 const USD = 840;
@@ -62,5 +62,14 @@ describe('noteOf', () => {
     expect(noteOf({ description: 'Сільпо', comment: undefined } as never)).toBe('Сільпо');
     expect(noteOf({ description: 'Анна К.', comment: 'за обід' } as never)).toBe('Анна К. · за обід');
     expect(noteOf({ description: '  ', comment: '' } as never)).toBeNull();
+  });
+});
+
+describe('openingBalanceNote', () => {
+  it('speaks the language of whoever connected the bank, English when the app has no such language', () => {
+    expect(openingBalanceNote('uk')).toBe('Початковий залишок');
+    expect(openingBalanceNote('ru')).toBe('Начальный остаток');
+    expect(openingBalanceNote('de')).toBe('Opening balance');
+    expect(openingBalanceNote(undefined)).toBe('Opening balance');
   });
 });

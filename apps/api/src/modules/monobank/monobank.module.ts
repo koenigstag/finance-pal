@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { Account, Currency, MonobankAccount, MonobankConnection, MonobankStatementItem, Transaction } from '@ft/api-database';
+import { Account, Currency, MonobankAccount, MonobankConnection, MonobankStatementItem, Profile, Transaction } from '@ft/api-database';
 import { AuthzModule } from '../_core/authz/authz.module';
 import { ExternalModule } from '../external/external.module';
 import { AccountsModule } from '../ledger/accounts/accounts.module';
@@ -19,7 +19,7 @@ import { StatementImporter } from './statement-importer';
 @Module({
   imports: [
     // @Cron comes from CoreModule's single ScheduleModule.forRoot(); this module only declares a job.
-    TypeOrmModule.forFeature([MonobankConnection, MonobankAccount, MonobankStatementItem, Account, Currency, Transaction]),
+    TypeOrmModule.forFeature([MonobankConnection, MonobankAccount, MonobankStatementItem, Account, Currency, Profile, Transaction]),
     AuthzModule,
     AccountsModule,
     ExternalModule,

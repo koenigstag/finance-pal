@@ -4,6 +4,7 @@ import { Between, In, IsNull, Repository } from 'typeorm';
 import {
   MonobankAccount,
   MonobankStatementItem,
+  Profile,
   Transaction,
   TransactionType,
   type Account,
@@ -26,7 +27,16 @@ import { coveredRange, pageShape, progressAfter, type AccountProgress, type Plan
 // What everything the sync records says it came from, as an API key's name would.
 export const MONOBANK_SOURCE = 'monobank';
 // As the import of a backup words it.
-const OPENING_BALANCE_NOTE = 'Opening balance';
+// In the language of whoever connected the bank, the one the rest of their app speaks.
+const OPENING_BALANCE_NOTES: Record<string, string> = {
+  en: 'Opening balance',
+  uk: 'Початковий залишок',
+  ru: 'Начальный остаток',
+};
+
+export function openingBalanceNote(language: string | undefined): string {
+  return (language && OPENING_BALANCE_NOTES[language]) || OPENING_BALANCE_NOTES['en'];
+}
 
 const SECOND = 1000;
 const DAY = 24 * 60 * 60 * SECOND;
@@ -92,6 +102,7 @@ export class StatementImporter {
     @InjectRepository(MonobankAccount) private readonly accounts: Repository<MonobankAccount>,
     @InjectRepository(MonobankStatementItem) private readonly items: Repository<MonobankStatementItem>,
     @InjectRepository(Transaction) private readonly stored: Repository<Transaction>,
+    @InjectRepository(Profile) private readonly profiles: Repository<Profile>,
     private readonly transactions: TransactionsService,
     private readonly external: ExternalTransactionsService,
     private readonly lookup: ExternalLookupService,
@@ -471,6 +482,7 @@ export class StatementImporter {
     }
     let openingTransactionId: string | null = null;
     if (minor !== 0) {
+      const profile = await this.profiles.findOne({ where: { id: userId }, select: { id: true, language: true } });
       const { transaction } = await this.transactions.create(
         userId,
         groupId,
@@ -480,7 +492,7 @@ export class StatementImporter {
           amount,
           currencyId: linked.currencyId,
           accountId: linked.id,
-          note: OPENING_BALANCE_NOTE,
+          note: openingBalanceNote(profile?.language),
           source: MONOBANK_SOURCE,
         },
         undefined,
