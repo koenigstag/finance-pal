@@ -901,6 +901,13 @@ export const en = {
       description: 'Add how much you mean to spend, receive, save or pay off this month.',
       readOnly: 'Nobody has set a budget for this month.',
     },
+    // A month nobody has budgeted starting from the last one somebody did. {{month}} is that month's
+    // name: "October", with its year when it's another year's ("December 2025").
+    copy: {
+      action: 'Copy the budget from {{month}}',
+      // Every line it had was for a category or account archived or deleted since.
+      nothing: 'Nothing in the budget for {{month}} could be copied: what it was for has been archived or deleted.',
+    },
     picker: {
       title: 'Add to budget',
       tabs: {

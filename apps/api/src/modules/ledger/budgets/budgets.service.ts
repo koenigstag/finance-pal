@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { Account, Budget, Category, Profile } from '@ft/api-database';
 import { isPositiveMoney, type Action } from '@ft/shared-contracts';
@@ -59,10 +59,39 @@ const ACCOUNT_TOTALS_SQL = `
   GROUP BY a.id
 `;
 
+// The latest month before $2 with a line in it.
+const PREVIOUS_MONTH_SQL = `
+  SELECT to_char(MAX(b.month), 'YYYY-MM') AS month
+  FROM budgets b
+  WHERE b.group_id = $1 AND b.month < $2::date
+`;
+
+// One month's lines ($2) written again for another ($3), amounts and currencies as they are: a
+// category's stays in the currency of whoever typed it. Only for what's still budgetable, as create
+// checks it — a top-level category, a debt or savings account, none of them archived or deleted —
+// and only what the other month doesn't have yet: the unique indexes skip a line already there,
+// whether it was before or someone else's copy put it there a moment ago.
+const COPY_LINES_SQL = `
+  INSERT INTO budgets (group_id, month, category_id, account_id, amount, currency_id, created_by)
+  SELECT b.group_id, $3::date, b.category_id, b.account_id, b.amount, b.currency_id, $4
+  FROM budgets b
+  LEFT JOIN categories c ON c.id = b.category_id
+  LEFT JOIN accounts a ON a.id = b.account_id
+  WHERE b.group_id = $1
+    AND b.month = $2::date
+    AND (
+      (c.id IS NOT NULL AND c.deleted_at IS NULL AND NOT c.archived AND c.parent_id IS NULL)
+      OR (a.id IS NOT NULL AND a.deleted_at IS NULL AND NOT a.archived AND a.type IN ('debt', 'savings'))
+    )
+  ON CONFLICT DO NOTHING
+  RETURNING id
+`;
+
 /**
  * A group's budget, a month at a time: how much is meant to be spent from each expense category,
  * received into each income category, and put into each debt or savings account. Nothing carries
- * over from one month to the next. Lines follow the ledger's own rule, as the table's RLS policies
+ * over from one month to the next on its own; a month can be started as a copy of an earlier one.
+ * Lines follow the ledger's own rule, as the table's RLS policies
  * do too: anyone in the group sees them, and anyone who may record money in it may change them.
  */
 @Injectable()
@@ -92,6 +121,34 @@ export class BudgetsService {
       categories: categories.map((row) => ({ ...row, currencyId: Number(row.currencyId) })),
       accounts,
     };
+  }
+
+  /** The latest month before `month` (YYYY-MM) that has a budget, as YYYY-MM; null for none. */
+  async previous(userId: string, groupId: string, month: string): Promise<string | null> {
+    await this.authorize(userId, groupId, 'read');
+    const [row]: { month: string | null }[] = await this.budgets.query(PREVIOUS_MONTH_SQL, [groupId, firstDayOf(month)]);
+    return row?.month ?? null;
+  }
+
+  /**
+   * Starts a month (`to`) from another one's lines (`from`): every line `to` doesn't have yet, for
+   * the same amount, as long as its category or account could still be budgeted. What `to` has
+   * already stays as it is. Returns the lines it added, in no particular order.
+   */
+  @Transactional()
+  async copy(userId: string, groupId: string, from: string, to: string): Promise<Budget[]> {
+    await this.authorize(userId, groupId, 'create');
+    if (from === to) {
+      throw new BadRequestException('A month is copied into another one');
+    }
+    const added: { id: string }[] = await this.budgets.query(COPY_LINES_SQL, [groupId, firstDayOf(from), firstDayOf(to), userId]);
+    if (added.length === 0) {
+      return [];
+    }
+    for (const { id } of added) {
+      this.realtime.emitToGroup(groupId, { resourceType: 'Budget', resourceId: id, action: 'created', groupId });
+    }
+    return this.budgets.find({ where: { groupId, id: In(added.map(({ id }) => id)) } });
   }
 
   @Transactional()
