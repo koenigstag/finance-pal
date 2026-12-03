@@ -1,5 +1,5 @@
 import { startOfDay } from 'date-fns';
-import { ChartColumnIcon, ChevronDownIcon } from 'lucide-react';
+import { ChartColumnIcon, ChartPieIcon, ChevronDownIcon } from 'lucide-react';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
@@ -8,6 +8,7 @@ import { QueryError } from '@/components/query-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import { buildBudgetView, type MonthBalance } from '@/features/budget/budget-model';
@@ -18,6 +19,7 @@ import { todayInput } from '@/lib/dates';
 import { formatMoney, moneySign } from '@/lib/money';
 import { signColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
+import type { OverviewChart } from './overview-chart';
 import {
   buildOverview,
   foldRows,
@@ -29,6 +31,7 @@ import {
   type OverviewViewInput,
 } from './overview-model';
 import { PeriodChart } from './period-chart';
+import { PieChart } from './pie-chart';
 import { useOverviewDays } from './queries';
 
 // What a row can lead to: a category, or a debt. Money with no category has nowhere to go.
@@ -39,6 +42,9 @@ interface PeriodOverviewProps {
   // The period this panel is about.
   period: Period;
   type: OverviewType;
+  // The columns or the pie, the same on every panel.
+  chart: OverviewChart;
+  onChartChange: (chart: OverviewChart) => void;
   categories: Category[];
   accounts: Account[];
   // The signed-in person's, which everything is in; unknown while loading.
@@ -59,6 +65,8 @@ export function PeriodOverview({
   groupId,
   period,
   type,
+  chart,
+  onChartChange,
   categories,
   accounts,
   mainCurrencyId,
@@ -134,20 +142,55 @@ export function PeriodOverview({
             </Empty>
           ) : (
             <>
-              <PeriodChart
-                // A column picked on one tab means nothing on the other.
-                key={type}
-                columns={tab.columns}
-                unit={view.unit}
-                today={view.todayColumn}
-                colorOf={(key) => {
-                  const source = sources.get(key);
-                  return source ? sourceColor(source) : NEUTRAL_COLOR;
-                }}
-                nameOf={(key) => nameOf(sources.get(key))}
-                money={money}
-                label={t(`overview.chartLabel.${type}.${view.unit}`, { period: periodName })}
-              />
+              {/* The switch under whichever chart is shown, which are as tall as each other, so it stays put. */}
+              <div className="flex flex-col gap-3">
+                {chart === 'pie' ? (
+                  <PieChart
+                    // A segment picked on one tab means nothing on the other.
+                    key={type}
+                    rows={tab.rows}
+                    total={tab.total}
+                    totalLabel={t(`overview.total.${period.kind}`)}
+                    nameOf={nameOf}
+                    money={money}
+                    label={t(`overview.pieLabel.${type}`, { period: periodName })}
+                    onSelect={onSelect}
+                  />
+                ) : (
+                  <PeriodChart
+                    // A column picked on one tab means nothing on the other.
+                    key={type}
+                    columns={tab.columns}
+                    unit={view.unit}
+                    today={view.todayColumn}
+                    colorOf={(key) => {
+                      const source = sources.get(key);
+                      return source ? sourceColor(source) : NEUTRAL_COLOR;
+                    }}
+                    nameOf={(key) => nameOf(sources.get(key))}
+                    money={money}
+                    label={t(`overview.chartLabel.${type}.${view.unit}`, { period: periodName })}
+                  />
+                )}
+                <ToggleGroup
+                  type="single"
+                  variant="outline"
+                  aria-label={t('overview.chart.label')}
+                  className="self-center"
+                  value={chart}
+                  // Deselecting the one shown reports ''; one chart is always shown.
+                  onValueChange={(value) => value && onChartChange(value as OverviewChart)}
+                >
+                  <ToggleGroupItem value="columns">
+                    <ChartColumnIcon />
+                    {t(`overview.chart.columns.${view.unit}`)}
+                  </ToggleGroupItem>
+                  <ToggleGroupItem value="pie">
+                    <ChartPieIcon />
+                    {t('overview.chart.pie')}
+                  </ToggleGroupItem>
+                </ToggleGroup>
+              </div>
               {/* Each as wide as its figure needs, which never wraps: one too wide for the row moves under it. */}
               <dl className="flex flex-wrap gap-2">
                 {averages.map((average) => (

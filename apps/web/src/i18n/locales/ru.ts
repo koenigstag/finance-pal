@@ -833,6 +833,19 @@ export const ru: Catalog<typeof en> = {
         year: 'Доходы по годам, {{period}}',
       },
     },
+    pieLabel: {
+      expense: 'Расходы по категориям, {{period}}',
+      income: 'Доходы по категориям, {{period}}',
+    },
+    chart: {
+      label: 'График',
+      columns: {
+        day: 'Дни',
+        month: 'Месяцы',
+        year: 'Годы',
+      },
+      pie: 'Категории',
+    },
     perDay: 'В день',
     perWeek: 'В неделю',
     total: {
@@ -850,6 +863,7 @@ export const ru: Catalog<typeof en> = {
     more: 'Ещё',
     noCategory: 'Без категории',
     debt: 'Долг',
+    transactions: 'Операции',
     dayMore: 'и ещё {{count}}',
     missingRates: 'Нет курса для {{codes}}, поэтому суммы в этой валюте не учтены. Курсы можно задать в настройках.',
     empty: {

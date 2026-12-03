@@ -113,6 +113,15 @@ function Location() {
   return <p data-testid="location">{`${location.pathname}${location.search}`}</p>;
 }
 
+// A segment of the ring, by its row's key.
+const segment = (ring: HTMLElement, key: string): Element => {
+  const found = ring.querySelector(`path[data-key="${key}"]`);
+  if (!found) {
+    throw new Error(`No segment for ${key}`);
+  }
+  return found;
+};
+
 // Seeded rather than fetched: the page's arithmetic and what it offers is the point here.
 const renderPage = (entry: string, stores = new RootStore()) => {
   const queryClient = new QueryClient({
@@ -159,6 +168,8 @@ describe('OverviewPage', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
+    // Where the page remembers which chart it shows.
+    localStorage.clear();
   });
 
   it("shows the month's spending on average and in all", () => {
@@ -316,5 +327,56 @@ describe('OverviewPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Groceries/ }));
     expect(screen.getByTestId('location').textContent).toBe(`/g/${groupId}/transactions?period=2026&category=groceries`);
+  });
+
+  it('shows how the month divides between categories as a ring, with what it adds up to in the middle', () => {
+    const { unmount } = renderPage(`/g/${groupId}/overview?month=2026-10`);
+    expect(screen.getByRole('img', { name: 'Expenses by day, October 2026' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Categories' }));
+    expect(screen.queryByRole('img', { name: 'Expenses by day, October 2026' })).toBeNull();
+    const ring = screen.getByRole('img', { name: 'Expenses by category, October 2026' });
+    // Groceries, the loan, transport, the cafe, gifts, and what has no category.
+    expect(ring.querySelectorAll('path[data-key]')).toHaveLength(6);
+    expect(ring.parentElement?.textContent).toContain('For the month₴1,230.00');
+
+    // And opens on it next time.
+    unmount();
+    renderPage(`/g/${groupId}/overview?month=2026-10`);
+    expect(screen.getByRole('img', { name: 'Expenses by category, October 2026' })).toBeTruthy();
+    expect(screen.getByRole('radio', { name: 'Categories' }).getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Days' }));
+    expect(screen.getByRole('img', { name: 'Expenses by day, October 2026' })).toBeTruthy();
+  });
+
+  it("reads out a tapped segment, and leads from it to the month's transactions in it", () => {
+    renderPage(`/g/${groupId}/overview?month=2026-10`);
+    fireEvent.click(screen.getByRole('radio', { name: 'Categories' }));
+    const ring = screen.getByRole('img', { name: 'Expenses by category, October 2026' });
+
+    fireEvent.click(segment(ring, 'category:groceries'));
+    // 500 of 1 230.
+    expect(ring.parentElement?.textContent).toContain('Groceries₴500.00 · 40.7%');
+    fireEvent.click(screen.getByRole('button', { name: 'Transactions' }));
+    expect(screen.getByTestId('location').textContent).toBe(`/g/${groupId}/transactions?month=2026-10&category=groceries`);
+  });
+
+  it('lets go of a segment on a second tap or a tap elsewhere, and leaves money with no category where it is', () => {
+    renderPage(`/g/${groupId}/overview?month=2026-10`);
+    fireEvent.click(screen.getByRole('radio', { name: 'Categories' }));
+    const ring = screen.getByRole('img', { name: 'Expenses by category, October 2026' });
+    const none = segment(ring, 'none');
+
+    fireEvent.click(none);
+    expect(ring.parentElement?.textContent).toContain('No category₴30.00');
+    expect(screen.queryByRole('button', { name: 'Transactions' })).toBeNull();
+    fireEvent.click(none);
+    expect(ring.parentElement?.textContent).not.toContain('No category');
+
+    fireEvent.click(segment(ring, 'debt:loan'));
+    expect(ring.parentElement?.textContent).toContain('LoanDebt₴400.00');
+    fireEvent.pointerDown(screen.getByText('Per day'));
+    expect(ring.parentElement?.textContent).not.toContain('Loan');
   });
 });
