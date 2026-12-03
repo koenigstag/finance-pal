@@ -69,4 +69,25 @@ describe('TransactionsService.list', () => {
       't.group_id = :groupId AND (t.account_id = :accountId OR t.to_account_id = :accountId) AND t.type = :type',
     );
   });
+
+  it('finds an amount between two bounds, on either figure a transaction shows', async () => {
+    const { sql, params } = await whereOf({ amountMin: '100', amountMax: '250.50' });
+    expect(sql).toBe(
+      't.group_id = :groupId AND ((t.amount >= :amountMin AND t.amount <= :amountMax) OR ' +
+        '(t.dest_amount >= :amountMin AND t.dest_amount <= :amountMax))',
+    );
+    expect(params).toEqual({ groupId: GROUP, amountMin: '100', amountMax: '250.50' });
+  });
+
+  it.each([
+    ['amountMin', '>='],
+    ['amountAbove', '>'],
+    ['amountMax', '<='],
+    ['amountBelow', '<'],
+  ] as const)('takes %s alone, as %s', async (name, compare) => {
+    expect(await whereOf({ [name]: '1000' })).toEqual({
+      sql: `t.group_id = :groupId AND ((t.amount ${compare} :${name}) OR (t.dest_amount ${compare} :${name}))`,
+      params: { groupId: GROUP, [name]: '1000' },
+    });
+  });
 });

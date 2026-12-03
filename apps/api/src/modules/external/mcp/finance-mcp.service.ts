@@ -20,6 +20,8 @@ import { Converter, accountsReport, budgetReport, categoryTree, moneyByCategory,
 import {
   READS,
   ToolInputError,
+  amountArg,
+  amountOf,
   can,
   collectTools,
   dayArg,
@@ -158,7 +160,7 @@ export class FinanceMcpService {
       {
         title: 'Search transactions',
         description:
-          'Transactions, newest first, a page at a time, filtered by any of: dates, type, account, category, text in the note. ' +
+          'Transactions, newest first, a page at a time, filtered by any of: dates, type, account, category, text in the note, amount. ' +
           'Each one comes with its account and category names, its local date and time, and planned: true when it is dated later ' +
           '(scheduled, not happened yet). A transfer moves money between two accounts: received is what arrived when their currencies differ. ' +
           'amountFrom says how the app works the amount out, when it does: a percentage of a fixed amount or of the account balance, ' +
@@ -176,6 +178,17 @@ export class FinanceMcpService {
             .optional()
             .describe('A category or subcategory, by name or id. A category takes in its subcategories'),
           note: z.string().optional().describe('Text the note contains, ignoring case'),
+          amountMin: amountArg
+            .optional()
+            .describe(
+              'At least this amount (>=). Either figure a transaction has counts, its amount or its received or ' +
+                'inCategoryCurrency amount, as long as that one figure is within every amount bound given',
+            ),
+          amountAbove: amountArg.optional().describe('More than this amount (>)'),
+          amountMax: amountArg
+            .optional()
+            .describe('At most this amount (<=); the same as amountMin for one exact amount'),
+          amountBelow: amountArg.optional().describe('Less than this amount (<)'),
           source: z
             .string()
             .optional()
@@ -199,6 +212,10 @@ export class FinanceMcpService {
           accountId: args.account ? findByNameOrId(accounts, args.account, 'account').id : undefined,
           categoryId: args.category ? findByNameOrId(categories, args.category, 'category').id : undefined,
           search: args.note,
+          amountMin: args.amountMin !== undefined ? amountOf(args.amountMin, 'amountMin') : undefined,
+          amountAbove: args.amountAbove !== undefined ? amountOf(args.amountAbove, 'amountAbove') : undefined,
+          amountMax: args.amountMax !== undefined ? amountOf(args.amountMax, 'amountMax') : undefined,
+          amountBelow: args.amountBelow !== undefined ? amountOf(args.amountBelow, 'amountBelow') : undefined,
           source: args.source,
           limit: args.limit,
           cursor: args.cursor,

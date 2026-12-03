@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TRANSACTION_TYPES } from '@ft/shared-contracts';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
@@ -9,19 +9,31 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import type { Account } from '@/features/accounts/queries';
 import { categoryOptions, type Category } from '@/features/categories/queries';
+import { parseMoneyInput } from '@/lib/money';
+import {
+  AMOUNT_CONDITIONS,
+  AMOUNT_CONDITION_SIGNS,
+  filtersByAmount,
+  type AmountCondition,
+} from './amount-filter';
 import { TRANSACTION_TYPE_ORDER } from './transaction-types';
 
 type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
 // Select items can't have an empty value; this one means "no filter".
 const ALL = 'all';
-const SEARCH_DEBOUNCE_MS = 300;
+const TYPING_DEBOUNCE_MS = 300;
 
 export interface TransactionFilterValues {
   search: string;
   accountId?: string;
   type?: TransactionType;
   categoryId?: string;
+  // How the amount compares to `amount`; between takes `amountTo` as well. Amounts are money
+  // strings ("1250.5").
+  amountCondition: AmountCondition;
+  amount?: string;
+  amountTo?: string;
 }
 
 interface TransactionFiltersSheetProps {
@@ -49,7 +61,8 @@ export function TransactionFiltersSheet({
   categories,
 }: TransactionFiltersSheetProps) {
   const { t } = useTranslation();
-  const { search, accountId, type, categoryId } = values;
+  const { search, accountId, type, categoryId, amountCondition, amount, amountTo } = values;
+  const between = amountCondition === 'between';
   const categoryFilterOptions = useMemo(
     () =>
       type === 'transfer'
@@ -59,7 +72,9 @@ export function TransactionFiltersSheet({
           ),
     [categories, type],
   );
-  const hasFilters = Boolean(search || accountId || type || categoryId);
+  const hasFilters =
+    Boolean(search || accountId || type || categoryId) ||
+    filtersByAmount({ condition: amountCondition, amount, amountTo });
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -70,7 +85,74 @@ export function TransactionFiltersSheet({
         <FieldGroup className="flex-1 gap-4">
           <Field>
             <FieldLabel htmlFor="filter-search">{t('transactions.filters.search')}</FieldLabel>
-            <SearchInput id="filter-search" value={search} onChange={(value) => onChange({ search: value })} />
+            <DebouncedInput
+              id="filter-search"
+              type="search"
+              placeholder={t('transactions.filters.searchPlaceholder')}
+              value={search}
+              parse={readSearch}
+              onChange={(value) => onChange({ search: value })}
+            />
+          </Field>
+          <Field role="group" aria-labelledby="filter-amount-label">
+            <FieldLabel id="filter-amount-label" htmlFor="filter-amount">
+              {t('transactions.filters.amount')}
+            </FieldLabel>
+            <div className="flex items-center gap-2">
+              <Select
+                value={amountCondition}
+                // The amount typed stays, as the lower end of a range or the one compared to; only
+                // a range has an upper end.
+                onValueChange={(value) =>
+                  onChange({ amountCondition: value as AmountCondition, ...(value !== 'between' && { amountTo: undefined }) })
+                }
+              >
+                <SelectTrigger aria-label={t('transactions.filters.amountCondition')} className="w-24 shrink-0">
+                  {/* The sign alone, to leave the amount room; spelled out for a screen reader. */}
+                  <SelectValue>
+                    <span aria-hidden className={between ? undefined : 'text-base'}>
+                      {between ? t('transactions.filters.amountConditions.between') : AMOUNT_CONDITION_SIGNS[amountCondition]}
+                    </span>
+                    <span className="sr-only">{t(`transactions.filters.amountConditions.${amountCondition}`)}</span>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {AMOUNT_CONDITIONS.map((condition) => (
+                    <SelectItem key={condition} value={condition}>
+                      <span aria-hidden className="w-4 text-center">
+                        {AMOUNT_CONDITION_SIGNS[condition]}
+                      </span>
+                      {t(`transactions.filters.amountConditions.${condition}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <DebouncedInput
+                id="filter-amount"
+                inputMode="decimal"
+                aria-label={between ? t('transactions.filters.minAmount') : undefined}
+                placeholder={between ? t('transactions.filters.amountFrom') : undefined}
+                value={amount ?? ''}
+                parse={readAmount}
+                onChange={(value) => onChange({ amount: value })}
+              />
+              {between && (
+                <>
+                  <span aria-hidden className="text-muted-foreground">
+                    –
+                  </span>
+                  <DebouncedInput
+                    id="filter-amount-to"
+                    inputMode="decimal"
+                    aria-label={t('transactions.filters.maxAmount')}
+                    placeholder={t('transactions.filters.amountTo')}
+                    value={amountTo ?? ''}
+                    parse={readAmount}
+                    onChange={(value) => onChange({ amountTo: value })}
+                  />
+                </>
+              )}
+            </div>
           </Field>
           <Field>
             <FieldLabel htmlFor="filter-account">{t('transactions.account')}</FieldLabel>
@@ -149,30 +231,44 @@ export function TransactionFiltersSheet({
   );
 }
 
+const readSearch = (draft: string): string => draft.trim();
+
+// An amount as it's typed ("1 250,5"), or '' for none; null until it reads as one.
+const readAmount = (draft: string): string | null => (draft.trim() === '' ? '' : parseMoneyInput(draft));
+
+interface DebouncedInputProps extends Omit<ComponentProps<typeof Input>, 'value' | 'onChange'> {
+  value: string;
+  // What the typed text stands for, or null while it doesn't read as anything yet: that waits,
+  // marked invalid, and the list keeps what it was showing.
+  parse: (draft: string) => string | null;
+  onChange: (value: string) => void;
+}
+
 // Typing updates the field at once but the URL (and so the query) only after a pause.
-function SearchInput({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
-  const { t } = useTranslation();
+function DebouncedInput({ value, parse, onChange, ...props }: DebouncedInputProps) {
   const [draft, setDraft] = useState(value);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const parseRef = useRef(parse);
+  parseRef.current = parse;
+  const parsed = parse(draft);
 
   // Follow outside changes, e.g. a reset or back navigation — but not our own echo, which would
-  // eat a trailing space mid-typing ("coffee " → "coffee").
-  useEffect(() => setDraft((current) => (current.trim() === value ? current : value)), [value]);
+  // eat a trailing space mid-typing ("coffee " → "coffee") or put "1 250,5" back as "1250.5".
+  useEffect(() => setDraft((current) => (parseRef.current(current) === value ? current : value)), [value]);
 
   useEffect(() => {
-    if (draft.trim() === value) {
+    if (parsed === null || parsed === value) {
       return;
     }
-    const timer = setTimeout(() => onChangeRef.current(draft.trim()), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => onChangeRef.current(parsed), TYPING_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [draft, value]);
+  }, [parsed, value]);
 
   return (
     <Input
-      id={id}
-      type="search"
-      placeholder={t('transactions.filters.searchPlaceholder')}
+      {...props}
+      aria-invalid={parsed === null || undefined}
       value={draft}
       onChange={(event) => setDraft(event.target.value)}
     />

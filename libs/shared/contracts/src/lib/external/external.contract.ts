@@ -318,6 +318,13 @@ export const externalContract = c.router(
           dateTo: dateTimeSchema.optional(),
           // Matched against the note, ignoring case.
           search: z.string().optional(),
+          // Bounds on the amount, written as an amount is ("1 250,50" too): at least amountMin,
+          // above amountAbove, at most amountMax, below amountBelow. The amount received in another
+          // currency counts as well.
+          amountMin: externalAmountSchema.optional(),
+          amountAbove: externalAmountSchema.optional(),
+          amountMax: externalAmountSchema.optional(),
+          amountBelow: externalAmountSchema.optional(),
         }),
         responses: {
           200: z.object({

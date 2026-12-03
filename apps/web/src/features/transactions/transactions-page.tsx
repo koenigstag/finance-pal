@@ -11,10 +11,12 @@ import { useAccounts } from '@/features/accounts/queries';
 import { useCategories } from '@/features/categories/queries';
 import { useGroupScope } from '@/features/groups/group-context';
 import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
+import { parseMoneyInput } from '@/lib/money';
 import { usePageMonth } from '@/lib/page-month';
 import { useSwipeTrack } from '@/lib/swipe';
 import { capitalizeFirst } from '@/lib/text';
 import { useRecurringRules, type RecurringRule, type Transaction } from './queries';
+import { amountBounds, readAmountCondition } from './amount-filter';
 import { DeleteTransactionDialog } from './delete-transaction-dialog';
 import { MonthTransactions } from './month-transactions';
 import { PlannedOccurrenceDialog, type PlannedOccurrenceAction } from './planned-occurrence-dialog';
@@ -32,6 +34,9 @@ const FILTER_PARAMS: Record<keyof TransactionFilterValues, string> = {
   accountId: 'account',
   type: 'type',
   categoryId: 'category',
+  amountCondition: 'amountIs',
+  amount: 'amount',
+  amountTo: 'amountTo',
 };
 
 export function TransactionsPage() {
@@ -70,6 +75,14 @@ export function TransactionsPage() {
   const typeParam = params.get('type');
   const type = TRANSACTION_TYPES.includes(typeParam as TransactionType) ? (typeParam as TransactionType) : undefined;
   const search = params.get('q') ?? '';
+  // Amounts are read as the sheet writes them, so a hand-edited link can't put one the API refuses.
+  const amountCondition = readAmountCondition(params.get('amountIs'));
+  const amount = parseMoneyInput(params.get('amount') ?? '') ?? undefined;
+  const amountTo = parseMoneyInput(params.get('amountTo') ?? '') ?? undefined;
+  const amountFilter = useMemo(
+    () => amountBounds({ condition: amountCondition, amount, amountTo }),
+    [amountCondition, amount, amountTo],
+  );
 
   // Sets or clears URL parameters in one navigation; undefined or '' clears.
   const updateParams = (patch: Record<string, string | undefined>) =>
@@ -96,7 +109,7 @@ export function TransactionsPage() {
   // a strip, so there is no first or last month to stop at.
   const strip = useSwipeTrack({ count: 3, index: 1, position: monthKey, onCommit: goToMonth });
 
-  const filterValues: TransactionFilterValues = { search, accountId, type, categoryId };
+  const filterValues: TransactionFilterValues = { search, accountId, type, categoryId, amountCondition, amount, amountTo };
   const onFiltersChange = (patch: Partial<TransactionFilterValues>) =>
     updateParams(
       Object.fromEntries(
@@ -110,7 +123,9 @@ export function TransactionsPage() {
     [monthKey],
   );
 
-  const activeFilterCount = [search, accountId, categoryId, type].filter(Boolean).length;
+  // The amount is one filter, whatever it's compared by.
+  const activeFilterCount = [search, accountId, categoryId, type, Object.keys(amountFilter).length > 0].filter(Boolean)
+    .length;
   const canCreate = ability.can('create', 'Transaction');
   const canUpdate = ability.can('update', 'Transaction');
   const canDelete = ability.can('delete', 'Transaction');
@@ -214,6 +229,7 @@ export function TransactionsPage() {
               categoryId={categoryId}
               type={type}
               search={search}
+              amountBounds={amountFilter}
               accounts={accounts.data ?? []}
               categories={categories.data ?? []}
               rules={rules.data ?? []}
@@ -228,7 +244,9 @@ export function TransactionsPage() {
         onOpenChange={setFiltersOpen}
         values={filterValues}
         onChange={onFiltersChange}
-        onReset={() => updateParams({ q: undefined, account: undefined, type: undefined, category: undefined })}
+        onReset={() =>
+          updateParams(Object.fromEntries(Object.values(FILTER_PARAMS).map((param) => [param, undefined])))
+        }
         accounts={accounts.data ?? []}
         categories={categories.data ?? []}
       />

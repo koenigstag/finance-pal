@@ -106,6 +106,14 @@ const transactionListQuerySchema = z.object({
   dateFrom: z.string().datetime().optional(),
   dateTo: z.string().datetime().optional(),
   search: z.string().optional(),
+  // Bounds on the amount: at least amountMin, above amountAbove, at most amountMax, below
+  // amountBelow. Either figure a transaction shows counts, the amount or destAmount beside it in the
+  // other currency, so long as that one figure is within all the bounds given. amountMin and
+  // amountMax equal look for that one amount.
+  amountMin: moneySchema.optional(),
+  amountAbove: moneySchema.optional(),
+  amountMax: moneySchema.optional(),
+  amountBelow: moneySchema.optional(),
 });
 
 const transactionListResponseSchema = z.object({
