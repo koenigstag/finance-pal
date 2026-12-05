@@ -15,7 +15,7 @@ Restart=on-failure
 RestartSec=10
 TimeoutStopSec=70
 ExecStartPre=/bin/rm -f %t/%n.ctr-id
-ExecStart=/usr/bin/podman run --cidfile=%t/%n.ctr-id --cgroups=no-conmon --rm --sdnotify=conmon --replace -d --network host --name finance-api --env-file=%h/.config/containers/env/finance-api.env -v %h/services/finance-pal:%h/services/finance-pal -w %h/services/finance-pal/apps/api docker.io/library/node:22.22.3-bookworm node dist/main.js
+ExecStart=/usr/bin/podman run --cidfile=%t/%n.ctr-id --cgroups=no-conmon --rm --sdnotify=conmon --replace -d --network host --name finance-api --env-file=%h/.config/containers/env/finance-api.env -v %h/services/finance-pal:%h/services/finance-pal -w %h/services/finance-pal/apps/api docker.io/library/node:22.23.5-bookworm node dist/main.js
 ExecStop=/usr/bin/podman stop --ignore --cidfile=%t/%n.ctr-id
 ExecStopPost=/usr/bin/podman rm -f --ignore --cidfile=%t/%n.ctr-id
 Type=notify

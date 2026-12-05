@@ -16,7 +16,7 @@ set -euo pipefail
 
 REPO=koenigstag/finance-pal
 APP_DIR="$HOME/services/finance-pal"
-IMAGE=docker.io/library/node:22.22.3-bookworm
+IMAGE=docker.io/library/node:22.23.5-bookworm
 UNIT=container-finance-api.service
 ENV_FILE="$HOME/.config/containers/env/finance-api.env"
 CACHE="$HOME/.cache/finance-pal"
