@@ -6,9 +6,7 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { accountGroups, type Account } from '@/features/accounts/queries';
 import { categoriesUnder, type Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import type { TransactionFormValues } from './transaction-form-model';
 import { TRANSACTION_TYPE_ICONS, TRANSACTION_TYPE_ORDER } from './transaction-types';
@@ -219,11 +217,12 @@ function AccountOptions({
 }
 
 export function AccountBalance({ account, className }: { account: Account; className?: string }) {
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
   const currencyCodes = useCurrencyCodes();
   return (
-    <span className={cn('text-sm whitespace-nowrap tabular-nums', signColor(moneySign(account.balance)), className)}>
-      {formatAmount(account.balance, currencyCodes.get(account.currencyId), { currencyDisplay: 'narrowSymbol' })}
+    <span className={cn('text-sm whitespace-nowrap tabular-nums', balanceColor(account.balance), className)}>
+      {formatBalance(account.balance, currencyCodes.get(account.currencyId), { currencyDisplay: 'narrowSymbol' })}
     </span>
   );
 }

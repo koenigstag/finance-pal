@@ -85,6 +85,10 @@ describe('invalidationFor', () => {
     },
   );
 
+  it('refetches only the accounts for a reorder: nothing else moved', () => {
+    expect(refetched(event('Account', 'reordered'))).toEqual(balances);
+  });
+
   it("refetches all of the group for a deleted account, except that account's usage", () => {
     expect(refetched(event('Account', 'deleted'))).toEqual([
       'members',

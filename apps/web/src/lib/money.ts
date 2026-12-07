@@ -66,16 +66,21 @@ export const MONEY_MASK = '••••';
 /**
  * An amount as privacy mode shows it: the figure masked, with the sign and the currency where the
  * locale puts them — "₴••••" in English, "•••• ₴" in Ukrainian, "−•••• ₴" for money going out.
+ * `signDisplay: 'never'` leaves the sign out as well, for a balance: "•••• ₴" whether it's money
+ * held or owed.
  */
 export function maskMoney(
   amount: string,
   currencyCode: string | undefined,
   locale: string,
-  { currencyDisplay = 'symbol' }: { currencyDisplay?: 'symbol' | 'narrowSymbol' } = {},
+  {
+    currencyDisplay = 'symbol',
+    signDisplay = 'auto',
+  }: { currencyDisplay?: 'symbol' | 'narrowSymbol'; signDisplay?: 'auto' | 'never' } = {},
 ): string {
   const format = currencyCode
-    ? new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode, currencyDisplay })
-    : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    ? new Intl.NumberFormat(locale, { style: 'currency', currency: currencyCode, currencyDisplay, signDisplay })
+    : new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2, signDisplay });
   let masked = '';
   let figure = false;
   for (const part of format.formatToParts(Number(amount))) {

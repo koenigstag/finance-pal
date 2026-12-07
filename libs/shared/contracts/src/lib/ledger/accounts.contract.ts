@@ -62,10 +62,23 @@ const createAccountBodySchema = z.object({
   notificationBank: notificationBankSchema.nullable().optional(),
   // null: any of the bank's cards.
   notificationCard: notificationCardSchema.nullable().optional(),
+  // Where it sits among the group's accounts, lowest first. Left out on create, the account goes
+  // last.
   sortOrder: z.number().int().optional(),
 });
 
 const updateAccountBodySchema = createAccountBodySchema.partial();
+
+// The whole list rather than one account's new place, as with categories: the client sends back
+// the order it is showing, and the result is the same however many rows moved — no gaps, no ties,
+// and nothing to reconcile against an order the server had.
+const reorderAccountsBodySchema = z.object({
+  // The accounts in the order they are to appear: each takes its place in this list, counted from
+  // 0, as its sortOrder. Send all of the group's accounts that are on show — one left out keeps the
+  // number it had, which may now be another's. Ids of another group's accounts, or repeated ones,
+  // are refused.
+  accountIds: z.array(z.string().uuid()).min(1).max(500),
+});
 
 // What deleting an account takes with it, for the confirmation shown before doing so.
 export const accountUsageSchema = z.object({
@@ -137,6 +150,14 @@ export const accountsContract = c.router(
       body: z.object({}),
       responses: { 200: accountSchema, 403: errorSchema, 404: errorSchema },
       summary: 'Restore an archived account',
+    },
+    reorder: {
+      method: 'POST',
+      path: '/groups/:groupId/accounts/reorder',
+      pathParams: groupPathParams,
+      body: reorderAccountsBodySchema,
+      responses: { 200: z.array(accountSchema), 400: errorSchema, 403: errorSchema, 404: errorSchema },
+      summary: 'Renumber accounts: each one takes its place from the order given',
     },
     usage: {
       method: 'GET',

@@ -7,6 +7,17 @@ function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
 }
 
+/**
+ * The list with the item at `from` taken out and put back in at `to` — what a list does with the
+ * `onMove` of useDragReorder.
+ */
+export function move<T>(items: readonly T[], from: number, to: number): T[] {
+  const moved = [...items];
+  const [item] = moved.splice(from, 1);
+  moved.splice(to, 0, item);
+  return moved;
+}
+
 /** Where a row sat before the drag began: its top down the page, and how tall it is. */
 export interface RowBox {
   top: number;

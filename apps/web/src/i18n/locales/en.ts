@@ -125,6 +125,12 @@ export const en = {
       debts: 'Debts',
       total: 'Total',
     },
+    reorder: {
+      start: 'Reorder',
+      save: 'Save order',
+      hint: 'Drag a row by its handle, or move the one in focus with the arrow keys. Accounts move within their section.',
+      move: 'Move “{{name}}”',
+    },
     summary: {
       byType: 'Totals by kind of account',
       byKind: 'Assets against debts',

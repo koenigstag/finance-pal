@@ -13,8 +13,7 @@ import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { formatPeriod, periodKey, type Period } from '@/features/period/period';
 import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatMoney } from '@/lib/use-money';
 import { FlowChart } from './flow-chart';
 import { buildFlow } from './flow-model';
 import { Stat, type SelectableSource } from './period-overview';
@@ -92,6 +91,7 @@ function FlowBody({
   );
   const graph = useMemo(() => (view ? buildFlow(view) : null), [view]);
   const formatAmount = useFormatMoney();
+  const balanceColor = useBalanceColor();
   const money = (amount: string) =>
     formatAmount(amount, currencyCodes.get(mainCurrencyId ?? -1), { currencyDisplay: 'narrowSymbol' });
 
@@ -112,7 +112,7 @@ function FlowBody({
         <Stat
           label={t(sign < 0 ? 'overview.flow.deficit' : 'overview.flow.surplus')}
           value={money(sign < 0 ? graph.net.slice(1) : graph.net)}
-          valueClassName={signColor(sign)}
+          valueClassName={balanceColor(graph.net)}
         />
       </dl>
       {graph.nodes.length === 0 ? (

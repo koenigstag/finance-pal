@@ -91,6 +91,14 @@ export class AccountsController {
     });
   }
 
+  @TsRestHandler(accountsContract.reorder)
+  reorder(@CurrentUser() user?: RequestUser) {
+    return tsRestHandler(accountsContract.reorder, async ({ params, body }) => {
+      const reordered = await this.accounts.reorder(requireUser(user).id, params.groupId, body.accountIds);
+      return { status: 200 as const, body: reordered.map(toAccountDto) };
+    });
+  }
+
   @TsRestHandler(accountsContract.usage)
   usage(@CurrentUser() user?: RequestUser) {
     return tsRestHandler(accountsContract.usage, async ({ params }) => {

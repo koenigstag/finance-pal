@@ -55,9 +55,13 @@ export function invalidationFor({ resourceType, resourceId, action, groupId }: R
       // A deleted account takes its transactions and recurring rules with it, and its transfers out
       // of other accounts' balances; any other change to one stays among the accounts — and the
       // budget, which drops an account turned regular and follows one's currency, and the overview,
-      // which counts transfers by whether an account is a debt.
-      return action === 'deleted'
-        ? afterDelete(groupId, queryKeys.accountUsage(groupId, resourceId))
+      // which counts transfers by whether an account is a debt. A reorder only changes where the
+      // lists put them, and the budget orders its lines by the accounts it reads from that list.
+      if (action === 'deleted') {
+        return afterDelete(groupId, queryKeys.accountUsage(groupId, resourceId));
+      }
+      return action === 'reordered'
+        ? refresh(queryKeys.accounts(groupId))
         : refresh(queryKeys.accounts(groupId), queryKeys.budgets(groupId), queryKeys.overview(groupId));
     case 'AccountTarget':
       // Nothing caches targets yet; they would sit with their account.

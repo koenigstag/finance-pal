@@ -20,8 +20,8 @@ import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { parseMonthParam, shiftMonth, toMonthParam } from '@/lib/dates';
 import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { MONEY_COLORS, signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatBalance, useFormatMoney } from '@/lib/use-money';
+import { MONEY_COLORS } from '@/lib/money-colors';
 import { capitalizeFirst } from '@/lib/text';
 import { cn } from '@/lib/utils';
 import { BudgetBar } from './budget-bar';
@@ -199,16 +199,18 @@ function copySourceName(source: string, month: Date, language: string): string {
 }
 
 // The budgeted income less the rest of the budget: green while some is still free, red past it.
+// A balance of the budget's, so privacy mode shows it with neither.
 function Available({ amount, mainCurrencyCode }: { amount: string; mainCurrencyCode: string | undefined }) {
   const { t } = useTranslation();
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
 
   return (
     // Wraps the figure under the label in a narrow window rather than squeezing either.
     <div className="flex flex-wrap items-baseline justify-between gap-x-3 rounded-xl border bg-muted/40 px-4 py-3">
       <p className="font-medium">{t('budget.available')}</p>
-      <p className={cn('font-medium whitespace-nowrap tabular-nums', signColor(moneySign(amount)))}>
-        {formatAmount(amount, mainCurrencyCode, { currencyDisplay: 'narrowSymbol' })}
+      <p className={cn('font-medium whitespace-nowrap tabular-nums', balanceColor(amount))}>
+        {formatBalance(amount, mainCurrencyCode, { currencyDisplay: 'narrowSymbol' })}
       </p>
     </div>
   );
