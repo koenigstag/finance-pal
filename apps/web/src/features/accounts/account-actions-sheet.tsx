@@ -126,11 +126,8 @@ export function AccountActionsSheet({
       { action: 'income', label: t('transactions.types.income'), icon: PlusIcon, tone: 'text-emerald-600 dark:text-emerald-400' },
       { action: 'expense', label: t('transactions.types.expense'), icon: MinusIcon, tone: 'text-destructive' },
     );
-    // Debt and savings accounts are tracked by what's recorded on them directly; transfers belong
-    // to regular accounts.
-    if (account?.type === 'regular') {
-      actions.push({ action: 'transfer', label: t('transactions.types.transfer'), icon: ArrowLeftRightIcon });
-    }
+    // Out of this account and into one picked next: for savings, taking money back out to spend.
+    actions.push({ action: 'transfer', label: t('transactions.types.transfer'), icon: ArrowLeftRightIcon });
   }
   // Last, below what the account is used for: putting it away, or taking it back out.
   if (canEdit) {

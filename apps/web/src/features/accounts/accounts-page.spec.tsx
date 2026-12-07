@@ -36,9 +36,10 @@ const account = (id: string, overrides: Partial<Account> = {}): Account => ({
   ...overrides,
 });
 
-// One of each: an account in use, and one already put away — still flagged the group's favourite,
-// as archiving leaves the flag alone.
+// One of each: an account in use, savings, and one already put away — still flagged the group's
+// favourite, as archiving leaves the flag alone.
 const wallet = account('wallet', { name: 'Wallet' });
+const piggy = account('piggy', { name: 'Piggy bank', type: 'savings', sortOrder: 1 });
 const oldCard = account('old-card', {
   name: 'Old card',
   isFavourite: true,
@@ -53,8 +54,8 @@ const wrapper = (role: MemberRole = 'owner') => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
   });
-  queryClient.setQueryData(queryKeys.allAccounts(groupId), [wallet, oldCard]);
-  queryClient.setQueryData(queryKeys.accounts(groupId), [wallet]);
+  queryClient.setQueryData(queryKeys.allAccounts(groupId), [wallet, piggy, oldCard]);
+  queryClient.setQueryData(queryKeys.accounts(groupId), [wallet, piggy]);
   queryClient.setQueryData(queryKeys.categories(groupId), []);
   queryClient.setQueryData(queryKeys.currencies, [{ id: 1, code: 'USD', name: 'US dollar' }]);
   queryClient.setQueryData(queryKeys.profile, { id: 'u1', email: 'u1@example.com', mainCurrencyId: 1 });
@@ -87,7 +88,7 @@ describe('AccountsPage archiving', () => {
     restore.mockReset();
     restore.mockResolvedValue({ status: 200, body: { ...oldCard, archived: false } } as never);
     list.mockReset();
-    list.mockResolvedValue({ status: 200, body: [wallet, oldCard] } as never);
+    list.mockResolvedValue({ status: 200, body: [wallet, piggy, oldCard] } as never);
   });
 
   it('archives an account once the confirmation is accepted', async () => {
@@ -156,5 +157,22 @@ describe('AccountsPage archiving', () => {
     expect(screen.getByRole('button', { name: 'Transactions' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+  });
+});
+
+describe('AccountsPage transfers', () => {
+  it('takes money out of savings into the account picked next', () => {
+    render(<AccountsPage />, { wrapper: wrapper() });
+
+    openAccount('Piggy bank');
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+
+    // Where it goes is asked first; the savings account is where it comes from.
+    const picker = screen.getByRole('dialog', { name: 'Add transaction' });
+    fireEvent.click(within(picker).getByRole('button', { name: /Wallet/ }));
+
+    const form = screen.getByRole('dialog', { name: 'Add transfer' });
+    expect(within(form).getByRole('button', { name: /From account.*Piggy bank/ })).toBeTruthy();
+    expect(within(form).getByRole('button', { name: /To account.*Wallet/ })).toBeTruthy();
   });
 });
