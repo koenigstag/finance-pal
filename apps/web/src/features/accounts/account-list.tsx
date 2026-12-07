@@ -4,8 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import type { Account } from './queries';
 
@@ -91,9 +90,10 @@ export function AccountRows({ accounts, onSelect }: { accounts: Account[]; onSel
 function AccountRow({ account, onSelect }: { account: Account; onSelect: (account: Account) => void }) {
   const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
   // Symbols rather than codes (₴, not UAH): shorter, and the list is about the amounts.
-  const balance = formatAmount(account.balance, currencyCodes.get(account.currencyId), {
+  const balance = formatBalance(account.balance, currencyCodes.get(account.currencyId), {
     currencyDisplay: 'narrowSymbol',
   });
 
@@ -112,7 +112,7 @@ function AccountRow({ account, onSelect }: { account: Account; onSelect: (accoun
           <StarIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label={t('accounts.favourite')} />
         )}
       </p>
-      <p className={cn('text-right font-medium tabular-nums', signColor(moneySign(account.balance)))}>{balance}</p>
+      <p className={cn('text-right font-medium tabular-nums', balanceColor(account.balance))}>{balance}</p>
     </button>
   );
 }

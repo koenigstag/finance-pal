@@ -26,7 +26,7 @@ import { useCurrencies } from '@/features/currencies/queries';
 import type { Group } from '@/features/groups/queries';
 import { useMembers } from '@/features/groups/queries';
 import { ApiError } from '@/lib/api/client';
-import { useFormatMoney } from '@/lib/use-money';
+import { useFormatBalance } from '@/lib/use-money';
 import { useStores } from '@/stores/stores-context';
 import {
   choiceOf,
@@ -327,7 +327,7 @@ function AccountRow({
   onChoose: (choice: LinkChoice) => void;
 }) {
   const { t } = useTranslation();
-  const formatMoney = useFormatMoney();
+  const formatBalance = useFormatBalance();
   const currencies = useCurrencies();
   const currencyId = currencies.data?.find((currency) => currency.code === account.currency)?.id;
   const sameCurrency = candidates.filter((candidate) => candidate.currencyId === currencyId);
@@ -356,7 +356,7 @@ function AccountRow({
             {status && ` · ${status}`}
           </p>
         </div>
-        {account.currency && <span className="shrink-0 text-sm tabular-nums">{formatMoney(account.balance, account.currency)}</span>}
+        {account.currency && <span className="shrink-0 text-sm tabular-nums">{formatBalance(account.balance, account.currency)}</span>}
       </div>
       {manages && !account.closed && !unsupported ? (
         <Select value={choice} onValueChange={onChoose}>
