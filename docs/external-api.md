@@ -272,6 +272,36 @@ Banks, by `type`:
     than the payment, gets a 422.
   - A purchase abroad arrives in its own currency (`-4 280.00 HUF`), so it's refused unless an
     account in that currency receives A-Bank's notifications.
+- **`raiffeisen`, Raiffeisen Bank** (the MyRaif app; its SMS and Viber messages say the same). A
+  notification is a sentence or a few, in Ukrainian, transliterated Ukrainian, Russian or English,
+  and the bank has reworded them over the years. The parser was written from the ones it sent
+  from 2020 to 2026, and reads what they have in common rather than each wording:
+
+  ```
+  9.99 EUR (kurs 44.7688) UAH 30.11.24 05:18 Visa Signature *1111 splata za tovar/poslugu. NETFLIX INTERNATIONAL B.V. Orientovnyi zalyshok:2709.76UAH.
+  120.00 UAH 01.10.25 13:38 Mastercard 100 days *4444 perekaz na vashu kartku Visa Signature *5555. Zalyshok: 2742.42 UAH
+  14.02.26 Зарахування коштів 4500.00 UAH на 2620000000001. Баланс: 4644.59 UAH
+  ```
+
+  The amount is the first one with a currency. Which way it went comes from the words for the
+  operation: a payment, a withdrawal, money sent or written off; money credited, a top-up, a
+  refund, a transfer to your card, a salary. The note is the shop, the text between the
+  operation's own details and the balance (`Залишок`, `Zalyshok`, `Доступна сума`,
+  `Orientovnyi zalyshok`, `Available amount`…); a salary's is its words, and a credit that names
+  nobody has none.
+  - A payment in another currency comes with the bank's rate into the card's, and records what
+    left the card: `9.99 EUR (kurs 44.7688) UAH` is 447.24 UAH. It's as approximate as the
+    bank's balance in the same notification: the card is charged days later, at that day's rate.
+    Without a rate, as for a refund abroad or currency bought, it gets a 422.
+  - It has to tell two payments apart, since its text is the idempotency key: by the balance
+    after it, or by the date and the card or account. A credit with neither
+    (`Na rakhunok UA… zarakhovano 152.00 UAH`) gets a 422 rather than have a second one like it
+    taken for a repeat and lost.
+  - Words for both ways, or for neither, get a 422. A top-up of a phone or a deposit is money
+    leaving the card, whatever "поповнення" alone would say.
+  - A move between your own Raiffeisen cards records an expense on one and an income on the
+    other. With both cards on one account in the app, the two are left to delete by hand.
+  - A one-time code and a declined payment record nothing.
 
 ## Accounts and categories
 
@@ -299,19 +329,20 @@ The phone only forwards the notification; everything else happens on the server.
 1. In the app, create a key with **Transactions: Add**. Set **Bank notifications** on the account
    the bank's payments go to.
 2. In MacroDroid, create a macro with the **Notification Received** trigger, set to the bank's app
-   (for A-Bank, àbank24). Under the text content choose **Matches** and tick **Use regex**. The
-   pattern below passes only payments, meaning an amount with decimals and a currency, and never
-   a code, so one-time codes stay on the phone:
+   (for A-Bank, àbank24; for Raiffeisen Bank, MyRaif). Under the text content choose **Matches**
+   and tick **Use regex**. The pattern below passes only payments, meaning an amount with decimals
+   and a currency, and never a code, so one-time codes stay on the phone:
 
    ```
-   (?s)^(?!.*(Код|код|OTP|пароль|Пароль|PIN)).*\d(\d| |\u00A0|\u202F)*(\.|,)\d\d?( |\u00A0|\u202F)?(₴|грн|UAH|USD|EUR|PLN|GBP|CHF|CZK|HUF|TRY|GEL|MDL|RON|BGN|SEK|NOK|DKK|CAD|JPY|CNY|AED|ILS|KZT).*$
+   (?s)^(?!.*(Код|код|OTP|пароль|Пароль|parol|Parol|Passcode|passcode|PIN)).*\d(\d| |\u00A0|\u202F)*(\.|,)\d\d?( |\u00A0|\u202F)?(₴|грн|UAH|USD|EUR|PLN|GBP|CHF|CZK|HUF|TRY|GEL|MDL|RON|BGN|SEK|NOK|DKK|CAD|JPY|CNY|AED|ILS|KZT).*$
    ```
 
    With a regex, MacroDroid matches the whole text and ignores **Ignore case**, which is why the
    pattern starts and ends with `.*` and spells out both cases. It has no `{…}` quantifiers,
    because MacroDroid reads braces as magic text.
 3. Add an **HTTP Request** action:
-   - method `POST`, address `https://<api host>/api/external/v1/notifications?type=abank`
+   - method `POST`, address `https://<api host>/api/external/v1/notifications?type=abank`, or
+     `?type=raiffeisen` for Raiffeisen Bank
    - a header `X-Api-Key` with the key
    - a body of type `text/plain`, holding the title, the text and the expanded text:
 
@@ -324,6 +355,13 @@ The phone only forwards the notification; everything else happens on the server.
    `{notification}` alone isn't enough: A-Bank prints the amount in the title.
 4. Optionally, save the response code into a variable. `201` is recorded, `200` is nothing to
    record, and `422` says in its body what went wrong.
+
+   For a bank whose notifications the parser knows only from others' (Raiffeisen Bank so far),
+   don't leave this out: save the code into `code` and the body into `answer`, and add an **If**
+   on `code` = 422 with a **Display Notification** of `{lv=answer}` and the notification's own
+   text. A wording the parser hasn't met is then noticed the first time, and its text, which the
+   server logs whole (`Unread raiffeisen notification` in the API's log), is what it takes to
+   teach the parser.
 
 ### Parsing on the phone, for any other bank
 
