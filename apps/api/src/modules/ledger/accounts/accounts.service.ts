@@ -1,11 +1,12 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { In, Not, Repository } from 'typeorm';
 import { Transactional } from 'typeorm-transactional';
 import { Account, AccountTarget, AccountType, Budget, RecurringRule, Transaction } from '@ft/api-database';
 import { ACCOUNT_TYPES, type Action, type AppAbility, type NotificationBank, type Subject } from '@ft/shared-contracts';
 import { AbilityFactory } from '../../_core/authz/ability.factory';
 import { RealtimeEmitterService } from '../../realtime/realtime-emitter.service';
+import { sortOrderChanges } from './account-order';
 
 // The shared string union, not api-database's TypeORM enum — see the identical comment on
 // GroupWithRole.role in GroupsService for why (assignable one way, not the other).
@@ -94,6 +95,9 @@ export class AccountsService {
     const account = this.accounts.create({
       ...input,
       type: input.type as AccountType | undefined,
+      // A new account goes last unless told otherwise. Left at 0 it would come first wherever the
+      // accounts had been put in order — before the very one numbered 0 if it came along later.
+      sortOrder: input.sortOrder ?? (await this.nextSortOrder(groupId)),
       groupId,
       createdBy: userId,
     });
@@ -134,6 +138,61 @@ export class AccountsService {
   // one unmarks the rest. The other rows' change reaches clients with this request's Account event.
   private async clearOtherFavourites(groupId: string, favouriteId: string): Promise<void> {
     await this.accounts.update({ groupId, id: Not(favouriteId), isFavourite: true }, { isFavourite: false });
+  }
+
+  // One past the last of the group's accounts, archived ones included: one brought back later
+  // still comes after it, as it did before it was put away.
+  private async nextSortOrder(groupId: string): Promise<number> {
+    const last = await this.accounts.maximum('sortOrder', { groupId });
+    return last === null ? 0 : last + 1;
+  }
+
+  /**
+   * Puts the accounts in the order given: each takes its place in the list as its sortOrder.
+   * Nothing else about an account changes here — not its kind, which decides the section it is
+   * shown in; that's what update() is for.
+   *
+   * The caller sends the list it is showing rather than one account's new place, so an order
+   * settled from several drags arrives as one request, and the result doesn't depend on which
+   * sortOrder values the rows happened to hold.
+   */
+  @Transactional()
+  async reorder(userId: string, groupId: string, accountIds: string[]): Promise<AccountWithBalance[]> {
+    await this.authorize(userId, groupId, 'update', 'Account');
+    if (new Set(accountIds).size !== accountIds.length) {
+      throw new BadRequestException('An account cannot appear twice in the order');
+    }
+    const found = await this.accounts.find({ where: { groupId, id: In(accountIds) } });
+    const byId = new Map(found.map((account) => [account.id, account]));
+    const ordered = accountIds.map((accountId) => {
+      const account = byId.get(accountId);
+      if (!account) {
+        throw new NotFoundException('Account not found');
+      }
+      return account;
+    });
+
+    // One at a time, as everywhere else here: the request's RLS transaction holds a single
+    // connection, and only the rows that actually moved are written.
+    const changes = sortOrderChanges(ordered);
+    for (const { id, sortOrder } of changes) {
+      await this.accounts.update({ id, groupId }, { sortOrder });
+    }
+    if (changes.length === 0) {
+      return this.withBalances(ordered);
+    }
+
+    this.realtime.emitToGroup(groupId, {
+      resourceType: 'Account',
+      // One event for the whole reorder, naming the first account in it: what other tabs do with it
+      // is refetch the list, which is the same however many rows moved.
+      resourceId: ordered[0].id,
+      action: 'reordered',
+      groupId,
+    });
+    const renumbered = await this.accounts.find({ where: { groupId, id: In(accountIds) } });
+    const updatedById = new Map(renumbered.map((account) => [account.id, account]));
+    return this.withBalances(ordered.map((account) => updatedById.get(account.id) ?? account));
   }
 
   @Transactional()

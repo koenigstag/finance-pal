@@ -1,9 +1,22 @@
-import { BanknoteIcon, ChevronDownIcon, HandshakeIcon, PlusIcon, SigmaIcon, WalletIcon, type LucideIcon } from 'lucide-react';
+import {
+  ArrowUpDownIcon,
+  BanknoteIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  HandshakeIcon,
+  PlusIcon,
+  SigmaIcon,
+  WalletIcon,
+  XIcon,
+  type LucideIcon,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, useSearchParams } from 'react-router';
 import { PAGE_BOTTOM_SPACE, PageHeader } from '@/components/page-header';
 import { QueryError } from '@/components/query-error';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
 import { Spinner } from '@/components/ui/spinner';
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
@@ -14,10 +27,11 @@ import { TransactionDialog } from '@/features/transactions/transaction-dialog';
 import { pickDefaultAccountId } from '@/features/transactions/transaction-form-model';
 import { AccountActionsSheet, type AccountAction } from './account-actions-sheet';
 import { AccountDialog } from './account-dialog';
-import { AccountList, AccountRows } from './account-list';
+import { AccountList, AccountReorderList, AccountRows } from './account-list';
+import { accountSections, moveInSection, orderedIds, SECTION_TYPE, type AccountSection } from './account-order';
 import { AccountsSummary } from './accounts-summary';
 import { ArchiveAccountDialog } from './archive-account-dialog';
-import { useAccounts, type Account } from './queries';
+import { useAccounts, useReorderAccounts, type Account } from './queries';
 import { cn } from '@/lib/utils';
 
 // What each tab shows: the money on hand, what's owed and owing, or everything at once.
@@ -40,6 +54,7 @@ export function AccountsPage() {
   const { group, ability } = useGroupScope();
   // Archived ones too: they're kept out of the tabs and put away in a fold of their own.
   const accounts = useAccounts(group.id, true);
+  const reorder = useReorderAccounts(group.id);
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   // In the URL, so a reload or the back button returns to the same tab.
@@ -56,6 +71,11 @@ export function AccountsPage() {
     toAccountId?: string;
     type?: TransactionFormValues['type'];
   }>({ open: false });
+  // The accounts as they are being rearranged, kept apart from the fetched ones until they are
+  // saved — so a refetch never moves a row out from under a finger. Null while the page is only
+  // being read, which is what says whether it is in reorder mode at all. Every section is in it,
+  // the other tab's too: the order is saved for all of them at once.
+  const [draft, setDraft] = useState<AccountSection[] | null>(null);
   const canCreate = ability.can('create', 'Account');
   const canUpdate = ability.can('update', 'Account');
   const canDelete = ability.can('delete', 'Account');
@@ -63,12 +83,14 @@ export function AccountsPage() {
 
   // A list per tab rather than just the one on screen: the tabs either side are rendered while
   // the strip is being dragged, and they all come out of the accounts already fetched.
-  const byTab = useMemo(() => {
-    const live = (accounts.data ?? []).filter((account) => !account.archived);
-    return Object.fromEntries(
-      TAB_ORDER.map((option) => [option, live.filter((account) => TAB_TYPES[option].some((type) => type === account.type))]),
-    ) as Record<AccountsTab, Account[]>;
-  }, [accounts.data]);
+  const live = useMemo(() => (accounts.data ?? []).filter((account) => !account.archived), [accounts.data]);
+  const byTab = useMemo(
+    () =>
+      Object.fromEntries(
+        TAB_ORDER.map((option) => [option, live.filter((account) => TAB_TYPES[option].some((type) => type === account.type))]),
+      ) as Record<AccountsTab, Account[]>,
+    [live],
+  );
   const archived = useMemo(() => (accounts.data ?? []).filter((account) => account.archived), [accounts.data]);
 
   // The tabs sit side by side in the order they are listed in, so dragging the strip left moves
@@ -81,6 +103,33 @@ export function AccountsPage() {
     position: tab,
     onCommit: (delta) => setParams({ tab: TAB_ORDER[tabIndex + delta] }, { replace: true }),
   });
+
+  // Accounts move within their section, so there is something to rearrange only where a section
+  // holds more than one. Total adds the accounts up rather than listing them: nothing there.
+  const canReorder =
+    canUpdate && tab !== 'total' && accountSections(byTab[tab]).some((section) => section.accounts.length > 1);
+  const startReordering = () => {
+    reorder.reset();
+    setDraft(accountSections(live));
+  };
+  const stopReordering = () => {
+    reorder.reset();
+    setDraft(null);
+  };
+  const saveOrder = async () => {
+    // A second ✓ while the first is still in flight would send the same order twice.
+    if (!draft || reorder.isPending) {
+      return;
+    }
+    try {
+      // The archived ones after the rest, in the order they were: every account then holds a
+      // number of its own, and one brought back later comes in at the end of its section.
+      await reorder.mutateAsync([...orderedIds(draft), ...archived.map((account) => account.id)]);
+      setDraft(null);
+    } catch {
+      // Said by the alert above the list; the draft stays, so the ✓ can simply be pressed again.
+    }
+  };
 
   // The sheet closes first; each action then opens its own dialog or page.
   const onAction = (action: AccountAction, account: Account) => {
@@ -150,36 +199,93 @@ export function AccountsPage() {
     <section className={cn('flex flex-1 flex-col gap-4', PAGE_BOTTOM_SPACE)}>
       <PageHeader
         title={t('accounts.title')}
-        action={canCreate ? { label: t('accounts.new'), icon: PlusIcon, onClick: () => setDialog({ open: true }) } : undefined}
+        // Saving the new order is what the page is for while it is being rearranged, so the ✓ takes
+        // the + 's place — on a phone, that puts it under the thumb however far down the list the
+        // last row was dragged.
+        action={
+          draft
+            ? { label: t('accounts.reorder.save'), icon: CheckIcon, onClick: () => void saveOrder() }
+            : canCreate
+              ? { label: t('accounts.new'), icon: PlusIcon, onClick: () => setDialog({ open: true }) }
+              : undefined
+        }
       >
-        <ToggleGroup
-          type="single"
-          variant="outline"
-          className="w-full md:w-96"
-          value={tab}
-          onValueChange={(value) => {
-            // Deselecting the active item reports ''; one tab is always chosen.
-            if (value) {
-              setParams({ tab: value }, { replace: true });
-            }
-          }}
-        >
-          {TAB_ORDER.map((option) => {
-            const Icon = TAB_ICONS[option];
-            return (
-              <ToggleGroupItem key={option} value={option} className="flex-1">
-                <Icon />
-                {t(`accounts.tabs.${option}`)}
-              </ToggleGroupItem>
-            );
-          })}
-        </ToggleGroup>
+        <div className="flex items-center gap-2">
+          <ToggleGroup
+            type="single"
+            variant="outline"
+            className="min-w-0 flex-1 md:w-96 md:flex-none"
+            value={tab}
+            // Held while a reorder is under way: the list on screen is this tab's, and switching away
+            // would leave the order being made out of sight.
+            disabled={draft !== null}
+            onValueChange={(value) => {
+              // Deselecting the active item reports ''; one tab is always chosen.
+              if (value) {
+                setParams({ tab: value }, { replace: true });
+              }
+            }}
+          >
+            {TAB_ORDER.map((option) => {
+              const Icon = TAB_ICONS[option];
+              return (
+                <ToggleGroupItem key={option} value={option} className="flex-1">
+                  <Icon />
+                  {t(`accounts.tabs.${option}`)}
+                </ToggleGroupItem>
+              );
+            })}
+          </ToggleGroup>
+          {draft ? (
+            <Button
+              variant="outline"
+              size="icon"
+              className="shrink-0"
+              aria-label={t('common.cancel')}
+              disabled={reorder.isPending}
+              onClick={stopReordering}
+            >
+              <XIcon />
+            </Button>
+          ) : (
+            canReorder && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="shrink-0"
+                aria-label={t('accounts.reorder.start')}
+                onClick={startReordering}
+              >
+                <ArrowUpDownIcon />
+              </Button>
+            )
+          )}
+        </div>
       </PageHeader>
+
+      {draft && (
+        <>
+          {reorder.isError && (
+            <Alert variant="destructive">
+              <AlertDescription>{t('errors.generic')}</AlertDescription>
+            </Alert>
+          )}
+          <p className="text-sm text-muted-foreground">{t('accounts.reorder.hint')}</p>
+        </>
+      )}
 
       {accounts.isPending ? (
         <Spinner className="mx-auto size-6 text-muted-foreground" />
       ) : accounts.isError ? (
         <QueryError onRetry={() => void accounts.refetch()} />
+      ) : draft ? (
+        // No strip while rearranging: the tabs are held anyway, and a swipe across the page is one
+        // gesture too many next to rows being dragged up and down it. Only this tab's sections are
+        // shown, as they are when the page is being read.
+        <AccountReorderList
+          sections={draft.filter((section) => TAB_TYPES[tab].some((type) => type === SECTION_TYPE[section.key]))}
+          onMove={(key, from, to) => setDraft((current) => (current ? moveInSection(current, key, from, to) : current))}
+        />
       ) : (
         /*
           The tabs side by side, clipped to the one on screen. The negative margin pays for the

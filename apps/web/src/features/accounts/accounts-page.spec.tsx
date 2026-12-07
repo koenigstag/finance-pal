@@ -49,12 +49,12 @@ const oldCard = account('old-card', {
 // Seeded rather than fetched: this is about what the page offers for an account, not about loading
 // it. The accounts page asks for archived accounts too, so both lists are seeded — the one it reads
 // and the live one the dialogs it renders read.
-const wrapper = (role: MemberRole = 'owner') => {
+const wrapper = (role: MemberRole = 'owner', all: Account[] = [wallet, oldCard]) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
   });
-  queryClient.setQueryData(queryKeys.allAccounts(groupId), [wallet, oldCard]);
-  queryClient.setQueryData(queryKeys.accounts(groupId), [wallet]);
+  queryClient.setQueryData(queryKeys.allAccounts(groupId), all);
+  queryClient.setQueryData(queryKeys.accounts(groupId), all.filter((candidate) => !candidate.archived));
   queryClient.setQueryData(queryKeys.categories(groupId), []);
   queryClient.setQueryData(queryKeys.currencies, [{ id: 1, code: 'USD', name: 'US dollar' }]);
   queryClient.setQueryData(queryKeys.profile, { id: 'u1', email: 'u1@example.com', mainCurrencyId: 1 });
@@ -156,5 +156,125 @@ describe('AccountsPage archiving', () => {
     expect(screen.getByRole('button', { name: 'Transactions' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Restore' })).toBeNull();
+  });
+});
+
+// Two everyday accounts, one put aside, two debts of yours and one owed to you, and one put away:
+// enough for sections with rows to swap, sections of one, and a tab apart.
+const cash = account('cash', { name: 'Cash' });
+const card = account('card', { name: 'Card' });
+const jar = account('jar', { name: 'Jar', type: 'savings' });
+const loan = account('loan', { name: 'Loan', type: 'debt', balance: '-50.00' });
+const mortgage = account('mortgage', { name: 'Mortgage', type: 'debt', balance: '-1000.00' });
+const sam = account('sam', { name: 'Sam', type: 'debt', balance: '20.00' });
+const ordered = [cash, card, jar, loan, mortgage, sam, oldCard];
+
+const rowNames = () => screen.getAllByRole('button', { name: /^Move/ }).map((grip) => grip.getAttribute('aria-label'));
+const startReordering = () => fireEvent.click(screen.getByRole('button', { name: 'Reorder' }));
+// The page's action is drawn twice, once for each layout: a button from md up, a floating one on
+// a phone. Only one of the two is ever on screen; without stylesheets, both are here.
+const saveOrder = () => fireEvent.click(screen.getAllByRole('button', { name: 'Save order' })[0]);
+const moveDown = (name: string) => fireEvent.keyDown(screen.getByRole('button', { name }), { key: 'ArrowDown' });
+const showTab = (name: string) => fireEvent.click(screen.getByRole('radio', { name }));
+
+describe('AccountsPage reordering', () => {
+  const reorder = vi.spyOn(api.accounts, 'reorder');
+  // A saved reorder refetches the list, which would otherwise go looking for a server.
+  const list = vi.spyOn(api.accounts, 'list');
+
+  beforeEach(() => {
+    reorder.mockReset();
+    reorder.mockResolvedValue({ status: 200, body: [] } as never);
+    list.mockReset();
+    list.mockResolvedValue({ status: 200, body: ordered } as never);
+  });
+
+  it('only offers to rearrange the tab once asked, and puts the rows back afterwards', () => {
+    render(<AccountsPage />, { wrapper: wrapper('owner', ordered) });
+    expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull();
+
+    startReordering();
+    // This tab's accounts, section by section; the debts are on a tab of their own.
+    expect(rowNames()).toEqual(['Move “Cash”', 'Move “Card”', 'Move “Jar”']);
+    expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
+    // The archived fold is not part of it.
+    expect(screen.queryByText('Archived')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Reorder' })).toBeTruthy();
+  });
+
+  it('saves every account in the order it ended up in, the other tab’s and archived ones after', async () => {
+    render(<AccountsPage />, { wrapper: wrapper('owner', ordered) });
+
+    startReordering();
+    moveDown('Move “Cash”');
+    expect(rowNames()).toEqual(['Move “Card”', 'Move “Cash”', 'Move “Jar”']);
+
+    saveOrder();
+
+    await waitFor(() => expect(reorder).toHaveBeenCalledTimes(1));
+    expect(reorder.mock.calls[0][0]).toMatchObject({
+      params: { groupId },
+      body: { accountIds: ['card', 'cash', 'jar', 'loan', 'mortgage', 'sam', 'old-card'] },
+    });
+    // Saved: the list goes back to being read.
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Move/ })).toBeNull());
+  });
+
+  it('moves an account only within its section', () => {
+    render(<AccountsPage />, { wrapper: wrapper('owner', ordered) });
+
+    startReordering();
+    // Card is the last of the everyday accounts: the savings below are another section.
+    moveDown('Move “Card”');
+    expect(rowNames()).toEqual(['Move “Cash”', 'Move “Card”', 'Move “Jar”']);
+  });
+
+  it('rearranges the debts on their own tab', async () => {
+    render(<AccountsPage />, { wrapper: wrapper('owner', ordered) });
+
+    showTab('Debts');
+    startReordering();
+    expect(rowNames()).toEqual(['Move “Loan”', 'Move “Mortgage”', 'Move “Sam”']);
+    moveDown('Move “Loan”');
+
+    saveOrder();
+    await waitFor(() => expect(reorder).toHaveBeenCalledTimes(1));
+    expect(reorder.mock.calls[0][0]).toMatchObject({
+      body: { accountIds: ['cash', 'card', 'jar', 'mortgage', 'loan', 'sam', 'old-card'] },
+    });
+  });
+
+  it('keeps the order to try again when saving it fails', async () => {
+    reorder.mockRejectedValue(new Error('offline'));
+    render(<AccountsPage />, { wrapper: wrapper('owner', ordered) });
+
+    startReordering();
+    moveDown('Move “Cash”');
+    saveOrder();
+
+    expect(await screen.findByText('Something went wrong. Please try again.')).toBeTruthy();
+    expect(rowNames()).toEqual(['Move “Card”', 'Move “Cash”', 'Move “Jar”']);
+  });
+
+  it('offers nothing to rearrange on the total, with no section of more than one, or to a viewer', () => {
+    const { unmount } = render(<AccountsPage />, { wrapper: wrapper('owner', ordered) });
+    showTab('Total');
+    expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
+    unmount();
+
+    const single = render(<AccountsPage />, { wrapper: wrapper('owner', [wallet, oldCard]) });
+    expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
+    single.unmount();
+
+    // Two accounts, but each the only one in its section: neither has anywhere to go.
+    const apart = render(<AccountsPage />, { wrapper: wrapper('owner', [cash, jar]) });
+    expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
+    apart.unmount();
+
+    render(<AccountsPage />, { wrapper: wrapper('viewer', ordered) });
+    expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
   });
 });

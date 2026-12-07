@@ -86,6 +86,20 @@ export function useSaveAccount(groupId: string) {
 }
 
 /**
+ * Saves the order the accounts are to appear in: the ids of all of them that are on show, in that
+ * order. Only where they sit changes, so nothing recorded on them is stale — but both cached lists
+ * are, the live one the pickers read and the accounts page's, so the prefix is what's invalidated.
+ */
+export function useReorderAccounts(groupId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (accountIds: string[]) => unwrap(api.accounts.reorder({ params: { groupId }, body: { accountIds } }), 200),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.accounts(groupId) }),
+  });
+}
+
+/**
  * Puts an account away, or brings it back. Archiving keeps everything recorded on the account and
  * only takes it out of the default listings, the pickers and the total balance, so the two
  * directions are one mutation with a flag rather than two hooks.
