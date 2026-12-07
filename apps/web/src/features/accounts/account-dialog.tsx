@@ -25,6 +25,8 @@ const accountFormSchema = accountsContract.create.body.extend({
   type: z.enum(ACCOUNT_TYPES),
   isIncludedInBalance: z.boolean(),
   notificationBank: z.enum(NOTIFICATION_BANKS).nullable(),
+  // The box as typed: empty for any of the bank's cards.
+  notificationCard: z.string().trim().regex(/^(?:\d{2,4})?$/),
   icon: z.string().nullable(),
   color: z.string().nullable(),
   archived: z.boolean(),
@@ -63,9 +65,9 @@ export function AccountDialog({
   const setArchived = useSetAccountArchived(groupId);
   const form = useForm<AccountFormValues>({ resolver: zodResolver(accountFormSchema) });
   const errors = form.formState.errors;
-  const [previewName, previewIcon, previewColor, archived] = useWatch({
+  const [previewName, previewIcon, previewColor, archived, notificationBank] = useWatch({
     control: form.control,
-    name: ['name', 'icon', 'color', 'archived'],
+    name: ['name', 'icon', 'color', 'archived', 'notificationBank'],
   });
 
   // Reset on every open, so the form never shows what was typed into a previous, cancelled one.
@@ -79,6 +81,7 @@ export function AccountDialog({
               currencyId: account.currencyId,
               isIncludedInBalance: account.isIncludedInBalance,
               notificationBank: account.notificationBank,
+              notificationCard: account.notificationCard ?? '',
               icon: account.icon,
               color: account.color,
               archived: account.archived,
@@ -89,6 +92,7 @@ export function AccountDialog({
               currencyId: profile.data?.mainCurrencyId ?? currencies.data?.[0]?.id ?? 1,
               isIncludedInBalance: true,
               notificationBank: null,
+              notificationCard: '',
               archived: false,
               ...defaultAppearance(undefined, accountCount, 'wallet'),
             },
@@ -96,7 +100,9 @@ export function AccountDialog({
     }
   }, [open, account, accountCount, form, profile.data, currencies.data]);
 
-  const onSubmit = form.handleSubmit(async ({ archived, ...body }) => {
+  const onSubmit = form.handleSubmit(async ({ archived, notificationCard, ...fields }) => {
+    // Digits mean a card only for a bank's notifications; an empty box is any of its cards.
+    const body = { ...fields, notificationCard: fields.notificationBank !== null && notificationCard !== '' ? notificationCard : null };
     try {
       await saveAccount.mutateAsync({ accountId: account?.id, body });
       // Its own request, after the fields and only when the checkbox moved: the account has to
@@ -231,7 +237,13 @@ export function AccountDialog({
                   render={({ field }) => (
                     <Select
                       value={field.value ?? NO_NOTIFICATION_BANK}
-                      onValueChange={(value) => field.onChange(value === NO_NOTIFICATION_BANK ? null : value)}
+                      onValueChange={(value) => {
+                        field.onChange(value === NO_NOTIFICATION_BANK ? null : value);
+                        // No bank, no card: the box goes with the bank, and so does what was in it.
+                        if (value === NO_NOTIFICATION_BANK) {
+                          form.setValue('notificationCard', '');
+                        }
+                      }}
                     >
                       <SelectTrigger id="account-notification-bank" className="w-full">
                         <SelectValue />
@@ -249,6 +261,22 @@ export function AccountDialog({
                 />
                 <FieldDescription>{t('accounts.notificationBankDescription')}</FieldDescription>
               </Field>
+              {notificationBank && (
+                <Field data-invalid={!!errors.notificationCard}>
+                  <FieldLabel htmlFor="account-notification-card">{t('accounts.notificationCard')}</FieldLabel>
+                  <Input
+                    id="account-notification-card"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={4}
+                    className="w-24"
+                    aria-invalid={!!errors.notificationCard}
+                    {...form.register('notificationCard')}
+                  />
+                  <FieldDescription>{t('accounts.notificationCardDescription')}</FieldDescription>
+                  <FieldError errors={[errors.notificationCard]} />
+                </Field>
+              )}
               <Field>
                 <FieldLabel htmlFor="account-color">{t('accounts.color')}</FieldLabel>
                 <Controller

@@ -1,5 +1,5 @@
 import { convertMoney, isPositiveMoney, parseMoneyInput } from '@ft/shared-contracts';
-import { AMOUNT, currencyCode, distinctLines, plainText } from '../notification-text';
+import { AMOUNT, currencyCode, distinctLines, plainText, withoutCutCopies } from '../notification-text';
 import type { NotificationParser } from '../parsed-notification';
 
 // Raiffeisen Bank's notifications (Ukraine: the MyRaif app, before it Raiffeisen Online, and its
@@ -82,6 +82,8 @@ const SALARY = words(
 
 const DATE_TIME = /(?<!\d)\d{2}\.\d{2}\.(?:\d{4}|\d{2})(?!\d)(?:,? \d{2}:\d{2}(?::\d{2})?)?/gu;
 const CARD = /\*\s?\d{4}(?!\d)/gu;
+// Money sent to your card from another names the other card first, then yours.
+const TO_YOUR_CARD = words(String.raw`perekaz(?: koshtiv)? na vashu kartku|переказ(?: коштів)? на вашу картку`);
 // A card, an IBAN ("UA**1234567890") or an account number: which money this is about.
 const REFERENCE = /\*\s?\d{4}(?!\d)|UA[\d*]{6,}|(?<!\d)\d{10,}(?!\d)/u;
 
@@ -163,7 +165,7 @@ export const parseRaiffeisenNotification: NotificationParser = (raw) => {
   if (counterparty !== null && counterparty.length > LONGEST_NAME) {
     return null;
   }
-  return { kind: 'movement', type, amount, currency: cardCurrency, counterparty };
+  return { kind: 'movement', type, amount, currency: cardCurrency, counterparty, card: cardOf(head) };
 };
 
 /**
@@ -172,12 +174,7 @@ export const parseRaiffeisenNotification: NotificationParser = (raw) => {
  * what an SMS adds after the payment.
  */
 function textOf(raw: string): string {
-  const lines = distinctLines(plainText(raw));
-  return lines
-    .filter((line) => {
-      const start = line.replace(/(?:…|\.\.\.)$/u, '').trim();
-      return !lines.some((other) => other.length > line.length && other.startsWith(start));
-    })
+  return withoutCutCopies(distinctLines(plainText(raw)))
     .join(' ')
     .replace(TRAILER, '')
     .trim();
@@ -197,6 +194,16 @@ function endOfDetails(head: string, operation: RegExpExecArray): number {
     ends.push(rate.index + rate[0].length);
   }
   return Math.max(...ends);
+}
+
+// The card the money is on: the one the text names, or, of the two a transfer to your card names,
+// yours. Null when it names none (an account) or doesn't say which is yours.
+function cardOf(head: string): string | null {
+  const cards = [...new Set([...head.matchAll(CARD)].map((match) => match[0].replace(/\D/g, '')))];
+  if (cards.length === 1 || (cards.length > 1 && has(TO_YOUR_CARD, head))) {
+    return cards.at(-1) ?? null;
+  }
+  return null;
 }
 
 // Whether the pattern is anywhere in the text. search(), unlike test(), leaves a global pattern's

@@ -37,6 +37,7 @@ const loan = {
   description: null,
   isIncludedInBalance: true,
   notificationBank: null,
+  notificationCard: null,
   sortOrder: 0,
   archived: false,
   archivedAt: null,

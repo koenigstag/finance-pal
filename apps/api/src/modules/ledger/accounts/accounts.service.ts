@@ -19,6 +19,7 @@ export interface CreateAccountInput {
   description?: string;
   isIncludedInBalance?: boolean;
   notificationBank?: NotificationBank | null;
+  notificationCard?: string | null;
   sortOrder?: number;
 }
 

@@ -60,6 +60,11 @@ export class Account {
   @Column({ type: 'text', name: 'notification_bank', nullable: true })
   notificationBank!: string | null;
 
+  // Which of that bank's cards, by its last digits ("0928"), when the bank has several accounts in
+  // one currency; null for any of its cards.
+  @Column({ type: 'text', name: 'notification_card', nullable: true })
+  notificationCard!: string | null;
+
   @Column({ type: 'int', name: 'sort_order', default: 0 })
   sortOrder!: number;
 

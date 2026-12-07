@@ -55,7 +55,7 @@ export class ExternalNotificationsService {
     const currencies = await this.lookup.currencyCodes();
     let account: ReceivingAccount;
     try {
-      account = receivingAccount(accounts, bank, parsed.currency, (currencyId) => currencies.of(currencyId));
+      account = receivingAccount(accounts, bank, parsed, (currencyId) => currencies.of(currencyId));
     } catch (error) {
       // A payment read but not recorded — no account set to receive the bank, one abroad in a
       // currency none is in — is otherwise missed until the balances disagree. The reason says

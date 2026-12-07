@@ -33,6 +33,7 @@ import { createGroupInvites } from './20261203120000-create-group-invites.js';
 import { addProfileHidePushAmounts } from './20261204120000-add-profile-hide-push-amounts.js';
 import { addGroupBudgetStartedMonth } from './20261204180000-add-group-budget-started-month.js';
 import { createMonobankSync } from './20261205120000-create-monobank-sync.js';
+import { addAccountNotificationCard } from './20261207120000-add-account-notification-card.js';
 
 export const migrations: readonly Migration[] = [
   createAuthTables,
@@ -74,6 +75,7 @@ export const migrations: readonly Migration[] = [
   addProfileHidePushAmounts,
   addGroupBudgetStartedMonth,
   createMonobankSync,
+  addAccountNotificationCard,
 ];
 
 export * from './migration.interface.js';

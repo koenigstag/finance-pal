@@ -1,5 +1,6 @@
 import type { NotificationBank } from '@ft/shared-contracts';
 import { parseABankNotification } from './banks/abank';
+import { parsePrivatBankNotification } from './banks/privatbank';
 import { parseRaiffeisenNotification } from './banks/raiffeisen';
 import type { NotificationParser } from './parsed-notification';
 
@@ -7,5 +8,6 @@ import type { NotificationParser } from './parsed-notification';
 // build here instead of reaching a request.
 export const NOTIFICATION_PARSERS: Record<NotificationBank, NotificationParser> = {
   abank: parseABankNotification,
+  privatbank: parsePrivatBankNotification,
   raiffeisen: parseRaiffeisenNotification,
 };

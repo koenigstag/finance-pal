@@ -230,7 +230,11 @@ that can't escape a notification's quotes and line breaks into JSON.
   fine.
 - The account is the one set to receive that bank's notifications. In the app, edit the account
   and choose the bank under **Bank notifications**. A bank with accounts in several currencies
-  has one receiving each, and the currency in the notification picks it.
+  has one receiving each, and the currency in the notification picks it. Two in one currency, a
+  debit card and a credit card, are told apart by the card: set **Card's last digits** on each
+  (`0928`), and the card the notification names picks it. Banks print two of its last digits
+  (`5*28`) or four (`*0928`); either matches. An account set to no card takes the cards no other
+  account is set to, and a card no account takes gets a 422.
 - The category comes from the group's category rules, set in the app under the group's settings,
   **Category rules**. A rule pairs a piece of text with a category. The rule whose text is in the
   shop's name decides, ignoring case, and the longest such text wins when several are. With no
@@ -254,7 +258,7 @@ that can't escape a notification's quotes and line breaks into JSON.
 | ------ | --------------------------------------------------------------------------------------------- |
 | 201    | recorded; the transaction, as `POST /transactions` answers. Sent again: the same one, with `Idempotent-Replayed: true` |
 | 200    | `{"recorded": false, "reason": "…"}`: nothing to record, such as a declined payment |
-| 422    | the text isn't worded like anything the API knows from that bank, no account receives the bank's notifications, or none of them is in the notification's currency |
+| 422    | the text isn't worded like anything the API knows from that bank, no account receives the bank's notifications, or none of them is in the notification's currency or takes its card |
 
 A text the API can't read is logged on the server, whole, so its wording can be taught to the
 parser. Texts it reads are never logged.
@@ -272,6 +276,35 @@ Banks, by `type`:
     than the payment, gets a 422.
   - A purchase abroad arrives in its own currency (`-4 280.00 HUF`), so it's refused unless an
     account in that currency receives A-Bank's notifications.
+- **`privatbank`, PrivatBank** (the Privat24 app). A notification is one line: the signed amount,
+  Privat24's category and the shop or person, the card, the time, then the figures after it. The
+  parser was written from the ones its customers received, the newest without a date (a year is
+  never printed):
+
+  ```
+  -116₴ Таксі. Uklon 5*11 14:44 Бал. 1 337.10₴
+  -6€(303.03₴) BIP BIP BUSINESS S.L., ALMARDA 4*22 18:12 Кешбек 9.09₴ Бал. 8 201.64₴ Кред. ліміт 15 000₴
+  +600₴ Зарахування переказу. Іваненко О. 4*22 09:20 Бал. 1 713.25₴
+  ```
+
+  The sign says which way the money went. The note is the category and the shop together
+  (`Таксі. Uklon`), so a category rule can go by either. The card (`5*11`: its first digit and
+  last two) picks the account when two of PrivatBank's are in one currency.
+  - A payment in another currency comes with what the card paid, in brackets, and records that:
+    `-6€(303.03₴)` is 303.03 UAH. One without it gets a 422.
+  - A fee (`Комісія 1₴`) is added to money going out and taken from money coming in, which is
+    what the balance shows.
+  - The rounding up into the Скарбничка (`Na Skarbnychku 6.29UAH`) is left out: it's your own
+    money moved between two accounts, which a notification can't record. The card's balance in
+    the app is off by it until you record the transfer.
+  - It has to have the balance after it (`Бал.`): two taxis in the same minute would otherwise
+    read as one notification sent twice.
+  - The older notifications (2019 to 2021, at least) had no sign; one is read when its words say which way the
+    money went (`Зарахування`, `Відправник:`, `Зняття готівки`, `Одержувач:`…), and one naming
+    only the shop gets a 422.
+  - A move between your own PrivatBank cards records an expense on one and an income on the
+    other. A request to confirm a payment (`… запитує оплату`), a one-time code and a declined
+    payment (`ВІДМОВА`) record nothing.
 - **`raiffeisen`, Raiffeisen Bank** (the MyRaif app; its SMS and Viber messages say the same). A
   notification is a sentence or a few, in Ukrainian, transliterated Ukrainian, Russian or English,
   and the bank has reworded them over the years. The parser was written from the ones it sent
@@ -327,9 +360,11 @@ HTTP request.
 The phone only forwards the notification; everything else happens on the server.
 
 1. In the app, create a key with **Transactions: Add**. Set **Bank notifications** on the account
-   the bank's payments go to.
+   the bank's payments go to. With two of the bank's accounts in one currency (PrivatBank's debit
+   card and credit card), set **Card's last digits** on each as well.
 2. In MacroDroid, create a macro with the **Notification Received** trigger, set to the bank's app
-   (for A-Bank, àbank24; for Raiffeisen Bank, MyRaif). Under the text content choose **Matches**
+   (for A-Bank, àbank24; for PrivatBank, Privat24; for Raiffeisen Bank, MyRaif). Under the text
+   content choose **Matches**
    and tick **Use regex**. The pattern below passes only payments, meaning an amount with decimals
    and a currency, and never a code, so one-time codes stay on the phone:
 
@@ -337,12 +372,19 @@ The phone only forwards the notification; everything else happens on the server.
    (?s)^(?!.*(Код|код|OTP|пароль|Пароль|parol|Parol|Passcode|passcode|PIN)).*\d(\d| |\u00A0|\u202F)*(\.|,)\d\d?( |\u00A0|\u202F)?(₴|грн|UAH|USD|EUR|PLN|GBP|CHF|CZK|HUF|TRY|GEL|MDL|RON|BGN|SEK|NOK|DKK|CAD|JPY|CNY|AED|ILS|KZT).*$
    ```
 
+   PrivatBank prints whole amounts without decimals (`-116₴`), so for Privat24 use this one: each
+   of its payments has the balance after it (`Бал.`), and only those can be recorded.
+
+   ```
+   (?s)^(?!.*(Код|код|OTP|пароль|Пароль|parol|Parol|Passcode|passcode|PIN)).*(Бал|Bal)(\.|:).*$
+   ```
+
    With a regex, MacroDroid matches the whole text and ignores **Ignore case**, which is why the
    pattern starts and ends with `.*` and spells out both cases. It has no `{…}` quantifiers,
    because MacroDroid reads braces as magic text.
 3. Add an **HTTP Request** action:
    - method `POST`, address `https://<api host>/api/external/v1/notifications?type=abank`, or
-     `?type=raiffeisen` for Raiffeisen Bank
+     `?type=privatbank` for PrivatBank, `?type=raiffeisen` for Raiffeisen Bank
    - a header `X-Api-Key` with the key
    - a body of type `text/plain`, holding the title, the text and the expanded text:
 
@@ -356,12 +398,12 @@ The phone only forwards the notification; everything else happens on the server.
 4. Optionally, save the response code into a variable. `201` is recorded, `200` is nothing to
    record, and `422` says in its body what went wrong.
 
-   For a bank whose notifications the parser knows only from others' (Raiffeisen Bank so far),
-   don't leave this out: save the code into `code` and the body into `answer`, and add an **If**
-   on `code` = 422 with a **Display Notification** of `{lv=answer}` and the notification's own
-   text. A wording the parser hasn't met is then noticed the first time, and its text, which the
-   server logs whole (`Unread raiffeisen notification` in the API's log), is what it takes to
-   teach the parser.
+   For a bank whose notifications the parser knows only from others' (PrivatBank and Raiffeisen
+   Bank so far), don't leave this out: save the code into `code` and the body into `answer`, and
+   add an **If** on `code` = 422 with a **Display Notification** of `{lv=answer}` and the
+   notification's own text. A wording the parser hasn't met is then noticed the first time, and
+   its text, which the server logs whole (`Unread privatbank notification` or `Unread raiffeisen
+   notification` in the API's log), is what it takes to teach the parser.
 
 ### Parsing on the phone, for any other bank
 

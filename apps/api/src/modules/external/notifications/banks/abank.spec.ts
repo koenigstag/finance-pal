@@ -10,6 +10,7 @@ const expense = (amount: string, counterparty: string | null, currency = 'UAH') 
   amount,
   currency,
   counterparty,
+  card: null,
 });
 
 describe('parseABankNotification', () => {
@@ -25,6 +26,7 @@ describe('parseABankNotification', () => {
       amount: '1332.10',
       currency: 'UAH',
       counterparty: 'Заробiтна плата',
+      card: null,
     });
   });
 
@@ -73,6 +75,7 @@ describe('parseABankNotification', () => {
       amount: '50.00',
       currency: 'UAH',
       counterparty: null,
+      card: null,
     });
   });
 

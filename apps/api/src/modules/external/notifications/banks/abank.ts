@@ -11,6 +11,7 @@ import type { NotificationParser } from '../parsed-notification';
 //   Комiсiя: 20.00 ₴       the bank's fee, on a transfer to a card: it isn't in the title's amount
 //   Баланс: 55 757.11 ₴    on every payment
 //
+// The 2026 notifications name no card: each of the bank's accounts is told apart by its currency.
 // A purchase abroad has its own currency in the title ("🍸 -4 280.00 HUF") and the rate in the
 // text; it's read as it is, in that currency, and the account's currency decides what happens.
 
@@ -57,13 +58,13 @@ export const parseABankNotification: NotificationParser = (raw) => {
     return null;
   }
   if (sign === '+') {
-    return { kind: 'movement', type: 'income', amount, currency, counterparty };
+    return { kind: 'movement', type: 'income', amount, currency, counterparty, card: null };
   }
 
   // The fee leaves the account along with the money, so the expense is the two together.
   const body = text.join('\n');
   if (!FEE_LABEL.test(body)) {
-    return { kind: 'movement', type: 'expense', amount, currency, counterparty };
+    return { kind: 'movement', type: 'expense', amount, currency, counterparty, card: null };
   }
   const fee = FEE.exec(body);
   const feeAmount = fee === null ? null : parseMoneyInput(fee[1]);
@@ -71,7 +72,7 @@ export const parseABankNotification: NotificationParser = (raw) => {
   if (fee === null || feeAmount === null || currencyCode(fee[2]) !== currency) {
     return null;
   }
-  return { kind: 'movement', type: 'expense', amount: sumMoney([amount, feeAmount]), currency, counterparty };
+  return { kind: 'movement', type: 'expense', amount: sumMoney([amount, feeAmount]), currency, counterparty, card: null };
 };
 
 // The first thing the text says that isn't a labelled figure: the shop, the person, "Заробiтна плата".

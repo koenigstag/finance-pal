@@ -24,6 +24,17 @@ export function distinctLines(text: string): string[] {
 }
 
 /**
+ * The lines without those a longer one repeats from its start: the notification's text cut short
+ * ("…"), sent along with the expanded text that has it whole.
+ */
+export function withoutCutCopies(lines: string[]): string[] {
+  return lines.filter((line) => {
+    const start = line.replace(/(?:…|\.\.\.)$/u, '').trim();
+    return !lines.some((other) => other.length > line.length && other.startsWith(start));
+  });
+}
+
+/**
  * For comparing words, not for showing them: lower case, with Latin i as Cyrillic і. Ukrainian
  * banks mix the two in one word ("Заробiтна", "Зi своєї картки" come with a Latin i), which no
  * reader notices and a plain comparison fails on.

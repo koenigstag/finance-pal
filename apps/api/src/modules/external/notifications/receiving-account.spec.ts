@@ -11,11 +11,12 @@ const account = (id: string, extra: Partial<ReceivingAccountLike> = {}): Receivi
   archived: false,
   currencyId: UAH,
   notificationBank: 'abank',
+  notificationCard: null,
   ...extra,
 });
 
-const pick = (accounts: ReceivingAccountLike[], currency: string | null) =>
-  receivingAccount(accounts, 'abank', currency, codeOf).id;
+const pick = (accounts: ReceivingAccountLike[], currency: string | null, card: string | null = null) =>
+  receivingAccount(accounts, 'abank', { currency, card }, codeOf).id;
 
 describe('receivingAccount', () => {
   it("is the account receiving the bank's notifications", () => {
@@ -48,5 +49,39 @@ describe('receivingAccount', () => {
     const accounts = [account('first'), account('second')];
     expect(() => pick(accounts, 'UAH')).toThrow(/2 accounts in UAH receive A-Bank notifications/);
     expect(() => pick([account('uah'), account('usd', { currencyId: USD })], null)).toThrow(/names no currency/);
+  });
+
+  it('tells apart accounts of one bank in one currency by the card', () => {
+    const accounts = [account('debit', { notificationCard: '2705' }), account('credit', { notificationCard: '0928' })];
+    // A bank printing the last two digits ("5*28"), and one printing four ("*0928").
+    expect(pick(accounts, 'UAH', '28')).toBe('credit');
+    expect(pick(accounts, 'UAH', '05')).toBe('debit');
+    expect(pick(accounts, 'UAH', '0928')).toBe('credit');
+    // Set to fewer digits than the bank prints.
+    expect(pick([account('debit', { notificationCard: '05' }), account('credit', { notificationCard: '28' })], 'UAH', '0928')).toBe(
+      'credit',
+    );
+  });
+
+  it('gives the cards no account is set to to the one set to none', () => {
+    const accounts = [account('payouts', { notificationCard: '2705' }), account('main')];
+    expect(pick(accounts, 'UAH', '05')).toBe('payouts');
+    expect(pick(accounts, 'UAH', '28')).toBe('main');
+  });
+
+  it("refuses a card that isn't the one the account is set to, rather than recording it there", () => {
+    expect(() => pick([account('credit', { notificationCard: '0928' })], 'UAH', '05')).toThrow(
+      /from the card ending 05, and none of the accounts in UAH receiving A-Bank notifications is set to it/,
+    );
+  });
+
+  it('refuses to pick between accounts set alike, or a notification naming no card between two', () => {
+    expect(() => pick([account('first'), account('second')], 'UAH', '28')).toThrow(/2 accounts in UAH .* take the card ending 28/);
+    expect(() =>
+      pick([account('first', { notificationCard: '1128' }), account('second', { notificationCard: '28' })], 'UAH', '28'),
+    ).toThrow(/set each to its own card/);
+    expect(() =>
+      pick([account('debit', { notificationCard: '2705' }), account('credit', { notificationCard: '0928' })], 'UAH'),
+    ).toThrow(/names no card to tell them apart/);
   });
 });
