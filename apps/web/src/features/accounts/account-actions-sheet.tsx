@@ -18,8 +18,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { pickDefaultAccountId } from '@/features/transactions/transaction-form-model';
 import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import { FavouriteToggle } from './favourite-toggle';
 import type { Account } from './queries';
@@ -78,7 +77,8 @@ export function AccountActionsSheet({
   onAction,
 }: AccountActionsSheetProps) {
   const { t } = useTranslation();
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
   const currencyCodes = useCurrencyCodes();
   const toggleFavourite = useFavouriteToggle(groupId);
   const account = accounts.find((candidate) => candidate.id === accountId);
@@ -163,8 +163,8 @@ export function AccountActionsSheet({
                           ? t(`accounts.groups.${debtStanding(account.balance)}`)
                           : t(`accounts.types.${account.type}`)}
                       </p>
-                      <p className={cn('font-medium tabular-nums', signColor(moneySign(account.balance)))}>
-                        {formatAmount(account.balance, currencyCodes.get(account.currencyId), {
+                      <p className={cn('font-medium tabular-nums', balanceColor(account.balance))}>
+                        {formatBalance(account.balance, currencyCodes.get(account.currencyId), {
                           currencyDisplay: 'narrowSymbol',
                         })}
                       </p>

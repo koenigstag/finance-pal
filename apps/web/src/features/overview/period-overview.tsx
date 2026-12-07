@@ -14,7 +14,7 @@ import type { Category } from '@/features/categories/queries';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { formatPeriod, periodKey, type Period } from '@/features/period/period';
 import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
+import { useAmountsHidden, useFormatMoney } from '@/lib/use-money';
 import { MONEY_COLORS, transactionTypeColor } from '@/lib/money-colors';
 import { cn } from '@/lib/utils';
 import type { OverviewChart } from './overview-chart';
@@ -196,9 +196,11 @@ export function PeriodOverview({
 }
 
 // What the period brought in and gave out, side by side, each figure under its name: the totals of
-// the two tabs. Nothing has happened yet in a period still to come, so it reads zero on both.
+// the two tabs. Nothing has happened yet in a period still to come, so it reads zero on both — in
+// gray, except in privacy mode, where the gray would tell a masked zero from the rest.
 function Totals({ income, expense, money }: { income: string; expense: string; money: (amount: string) => string }) {
   const { t } = useTranslation();
+  const amountsHidden = useAmountsHidden();
   const items = [
     { type: 'income', amount: income },
     { type: 'expense', amount: expense },
@@ -213,7 +215,7 @@ function Totals({ income, expense, money }: { income: string; expense: string; m
           <dd
             className={cn(
               'font-medium whitespace-nowrap tabular-nums',
-              moneySign(amount) === 0 ? MONEY_COLORS.neutral : transactionTypeColor(type),
+              moneySign(amount) === 0 && !amountsHidden ? MONEY_COLORS.neutral : transactionTypeColor(type),
             )}
           >
             {money(amount)}

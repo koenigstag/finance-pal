@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '@/i18n';
@@ -8,6 +8,7 @@ import type { Account } from '@/features/accounts/queries';
 import type { Category } from '@/features/categories/queries';
 import type { Transaction } from '@/features/transactions/queries';
 import { TransactionList } from '@/features/transactions/transaction-list';
+import { MONEY_COLORS } from '@/lib/money-colors';
 import { queryKeys } from '@/lib/query-keys';
 import { PRIVACY_STORAGE_KEY } from '@/stores/privacy-store';
 import { RootStore } from '@/stores/root-store';
@@ -99,11 +100,11 @@ const transactions = [
   }),
 ];
 
-function renderWith(stores: RootStore, ui: ReactNode) {
+function renderWith(stores: RootStore, ui: ReactNode, { accounts = [wallet] }: { accounts?: Account[] } = {}) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
   });
-  queryClient.setQueryData(queryKeys.accounts(groupId), [wallet]);
+  queryClient.setQueryData(queryKeys.accounts(groupId), accounts);
   queryClient.setQueryData(queryKeys.currencies, [
     { id: USD, code: 'USD', name: 'US dollar' },
     { id: EUR, code: 'EUR', name: 'Euro' },
@@ -175,6 +176,35 @@ describe('Privacy mode', () => {
     expect(container.textContent).toContain('€••••');
     // A share is a proportion, not a sum: it stays.
     expect(container.textContent).toContain('10%');
+  });
+
+  it('shows a balance in debt with neither its minus nor its red', () => {
+    const stores = new RootStore();
+    const overdrawn = { ...wallet, balance: '-1250.40', plannedBalance: '-1250.40' };
+    const { container } = renderWith(stores, <AccountsTotal groupId={groupId} />, { accounts: [overdrawn] });
+
+    expect(screen.getByText('-$1,250.40').className).toContain(MONEY_COLORS.negative);
+
+    act(() => stores.privacy.setAmountsHidden(true, { persist: false }));
+
+    const total = screen.getByText('$••••');
+    expect(container.textContent).not.toContain('-');
+    for (const color of Object.values(MONEY_COLORS)) {
+      expect(total.className).not.toContain(color);
+    }
+  });
+
+  it("keeps a transaction's color: which way money went is not how much", () => {
+    const stores = new RootStore();
+    stores.privacy.setAmountsHidden(true, { persist: false });
+    renderWith(
+      stores,
+      <TransactionList transactions={transactions} accounts={[wallet, euros]} categories={[groceries]} rules={[]} />,
+    );
+
+    const [expense, transfer] = screen.getAllByText('$••••');
+    expect(expense.className).toContain(MONEY_COLORS.negative);
+    expect(transfer.className).toContain(MONEY_COLORS.neutral);
   });
 
   it('shows the amounts in the list while it is off', () => {
