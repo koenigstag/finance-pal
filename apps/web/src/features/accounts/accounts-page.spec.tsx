@@ -36,9 +36,10 @@ const account = (id: string, overrides: Partial<Account> = {}): Account => ({
   ...overrides,
 });
 
-// One of each: an account in use, and one already put away — still flagged the group's favourite,
-// as archiving leaves the flag alone.
+// One of each: an account in use, savings, and one already put away — still flagged the group's
+// favourite, as archiving leaves the flag alone.
 const wallet = account('wallet', { name: 'Wallet' });
+const piggy = account('piggy', { name: 'Piggy bank', type: 'savings', sortOrder: 1 });
 const oldCard = account('old-card', {
   name: 'Old card',
   isFavourite: true,
@@ -49,7 +50,7 @@ const oldCard = account('old-card', {
 // Seeded rather than fetched: this is about what the page offers for an account, not about loading
 // it. The accounts page asks for archived accounts too, so both lists are seeded — the one it reads
 // and the live one the dialogs it renders read.
-const wrapper = (role: MemberRole = 'owner', all: Account[] = [wallet, oldCard]) => {
+const wrapper = (role: MemberRole = 'owner', all: Account[] = [wallet, piggy, oldCard]) => {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: Infinity, refetchOnMount: false } },
   });
@@ -87,7 +88,7 @@ describe('AccountsPage archiving', () => {
     restore.mockReset();
     restore.mockResolvedValue({ status: 200, body: { ...oldCard, archived: false } } as never);
     list.mockReset();
-    list.mockResolvedValue({ status: 200, body: [wallet, oldCard] } as never);
+    list.mockResolvedValue({ status: 200, body: [wallet, piggy, oldCard] } as never);
   });
 
   it('archives an account once the confirmation is accepted', async () => {
@@ -276,5 +277,22 @@ describe('AccountsPage reordering', () => {
 
     render(<AccountsPage />, { wrapper: wrapper('viewer', ordered) });
     expect(screen.queryByRole('button', { name: 'Reorder' })).toBeNull();
+  });
+});
+
+describe('AccountsPage transfers', () => {
+  it('takes money out of savings into the account picked next', () => {
+    render(<AccountsPage />, { wrapper: wrapper() });
+
+    openAccount('Piggy bank');
+    fireEvent.click(screen.getByRole('button', { name: 'Transfer' }));
+
+    // Where it goes is asked first; the savings account is where it comes from.
+    const picker = screen.getByRole('dialog', { name: 'Add transaction' });
+    fireEvent.click(within(picker).getByRole('button', { name: /Wallet/ }));
+
+    const form = screen.getByRole('dialog', { name: 'Add transfer' });
+    expect(within(form).getByRole('button', { name: /From account.*Piggy bank/ })).toBeTruthy();
+    expect(within(form).getByRole('button', { name: /To account.*Wallet/ })).toBeTruthy();
   });
 });
