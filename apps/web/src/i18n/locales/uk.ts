@@ -65,6 +65,9 @@ export const uk: Catalog<typeof en> = {
     notificationBank: 'Сповіщення банку',
     notificationBankNone: 'Немає',
     notificationBankDescription: 'Сюди записуються платежі зі сповіщень цього банку, які пересилає телефон.',
+    notificationCard: 'Останні цифри картки',
+    notificationCardDescription:
+      'Якщо в банку кілька рахунків в одній валюті: сюди записується лише картка, номер якої закінчується на ці 2–4 цифри. Порожньо — будь-яка картка банку.',
     archivedAccount: 'Архівний рахунок',
     archivedAccountDescription:
       'Зберігається заради записаних на ньому операцій: не показується в списках і у виборі рахунку та не враховується в загальному балансі.',

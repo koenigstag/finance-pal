@@ -1,4 +1,4 @@
-import { currencyCode, distinctLines, folded, plainText } from './notification-text';
+import { currencyCode, distinctLines, folded, plainText, withoutCutCopies } from './notification-text';
 
 describe('plainText', () => {
   it('makes every space plain and every minus a hyphen, and keeps the lines', () => {
@@ -10,6 +10,15 @@ describe('plainText', () => {
 describe('distinctLines', () => {
   it('drops empty lines and the repeat an expanded text brings', () => {
     expect(distinctLines('-30.00 ₴\nАТБ\nБаланс: 1 ₴\n АТБ \nБаланс: 1 ₴\n\n')).toEqual(['-30.00 ₴', 'АТБ', 'Баланс: 1 ₴']);
+  });
+});
+
+describe('withoutCutCopies', () => {
+  it('drops a line the expanded text has whole, cut short or not', () => {
+    const whole = '-116₴ Таксі. Uklon 5*11 14:44 Бал. 1 337.10₴';
+    expect(withoutCutCopies(['ПриватБанк', `${whole.slice(0, 20)}…`, whole])).toEqual(['ПриватБанк', whole]);
+    expect(withoutCutCopies(['ПриватБанк', whole.slice(0, 20), whole])).toEqual(['ПриватБанк', whole]);
+    expect(withoutCutCopies(['АТБ', 'Баланс: 1 ₴'])).toEqual(['АТБ', 'Баланс: 1 ₴']);
   });
 });
 

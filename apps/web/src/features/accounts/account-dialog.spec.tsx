@@ -32,6 +32,7 @@ const wallet: Account = {
   description: null,
   isIncludedInBalance: true,
   notificationBank: null,
+  notificationCard: null,
   sortOrder: 0,
   archived: false,
   archivedAt: null,
@@ -130,5 +131,48 @@ describe('AccountDialog archiving', () => {
 
     expect(screen.getByLabelText('Include in total balance')).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: 'Archived account' })).toBeNull();
+  });
+});
+
+describe("AccountDialog notification card", () => {
+  const update = vi.spyOn(api.accounts, 'update');
+  const list = vi.spyOn(api.accounts, 'list');
+  const privat: Account = { ...wallet, notificationBank: 'privatbank', notificationCard: '0928' };
+  const cardBox = () => screen.getByLabelText("Card's last digits");
+
+  beforeEach(() => {
+    update.mockReset();
+    update.mockResolvedValue({ status: 200, body: privat } as never);
+    list.mockReset();
+    list.mockResolvedValue({ status: 200, body: [privat] } as never);
+  });
+
+  it('asks for the card only of an account receiving a bank', () => {
+    open(wallet);
+    expect(screen.queryByLabelText("Card's last digits")).toBeNull();
+
+    open(privat);
+    expect((cardBox() as HTMLInputElement).value).toBe('0928');
+  });
+
+  it('saves the digits, and an emptied box as any card', async () => {
+    open(privat);
+    fireEvent.change(cardBox(), { target: { value: '2705' } });
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(update.mock.calls[0][0]).toMatchObject({ body: { notificationBank: 'privatbank', notificationCard: '2705' } });
+
+    fireEvent.change(cardBox(), { target: { value: '' } });
+    save();
+    await waitFor(() => expect(update).toHaveBeenCalledTimes(2));
+    expect(update.mock.calls[1][0]).toMatchObject({ body: { notificationCard: null } });
+  });
+
+  it("doesn't save what isn't a card's last digits", async () => {
+    open(privat);
+    fireEvent.change(cardBox(), { target: { value: '5*28' } });
+    save();
+    await waitFor(() => expect(cardBox().getAttribute('aria-invalid')).toBe('true'));
+    expect(update).not.toHaveBeenCalled();
   });
 });

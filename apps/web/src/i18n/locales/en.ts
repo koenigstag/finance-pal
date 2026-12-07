@@ -62,6 +62,9 @@ export const en = {
     notificationBank: 'Bank notifications',
     notificationBankNone: 'None',
     notificationBankDescription: "Payments from this bank's notifications, forwarded by your phone, are recorded here.",
+    notificationCard: "Card's last digits",
+    notificationCardDescription:
+      'For a bank with several accounts in one currency: only the card ending in these 2–4 digits is recorded here. Leave empty for any of its cards.',
     archivedAccount: 'Archived account',
     archivedAccountDescription:
       'Kept for what is recorded on it, out of the lists, the account pickers and the total balance.',

@@ -10,7 +10,7 @@ jest.mock('./notification-parsers', () => ({ NOTIFICATION_PARSERS: { abank: jest
 const parse = NOTIFICATION_PARSERS.abank as jest.Mock;
 
 const apiKey = { id: 'key-1', userId: 'user-1', groupId: 'group-1', scopes: ['transactions:create'], name: 'iPhone' };
-const card: ReceivingAccountLike = { id: 'card', archived: false, currencyId: 1, notificationBank: 'abank' };
+const card: ReceivingAccountLike = { id: 'card', archived: false, currencyId: 1, notificationBank: 'abank', notificationCard: null };
 
 function serviceWith(accounts: ReceivingAccountLike[] = [card], rules: RuleLike[] = [], categories: RuleCategoryLike[] = []) {
   const create = jest.fn().mockResolvedValue({ transaction: { id: 'transaction-1' }, replayed: false, settled: false });
@@ -38,7 +38,7 @@ describe('ExternalNotificationsService', () => {
   afterEach(() => warn.mockRestore());
 
   it('records a payment on the account receiving the bank, keyed by the text', async () => {
-    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '125.50', currency: 'UAH', counterparty: 'Сільпо' });
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '125.50', currency: 'UAH', counterparty: 'Сільпо' , card: null });
     const { service, create } = serviceWith();
 
     const result = await service.forward(apiKey, { type: 'abank', text: 'Покупка 125,50 UAH Сільпо' });
@@ -52,8 +52,20 @@ describe('ExternalNotificationsService', () => {
     );
   });
 
+  it("records a payment on the account set to the notification's card", async () => {
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '116', currency: 'UAH', counterparty: 'Таксі. Uklon', card: '28' });
+    const { service, create } = serviceWith([
+      { ...card, id: 'payouts', notificationCard: '2705' },
+      { ...card, id: 'credit', notificationCard: '0928' },
+    ]);
+
+    await service.forward(apiKey, { type: 'abank', text: '-116₴ Таксі. Uklon 5*28 14:44 Бал. 1 337.10₴' });
+
+    expect(create).toHaveBeenCalledWith(apiKey, expect.objectContaining({ accountId: 'credit' }), expect.any(String), { settle: true });
+  });
+
   it('logs which transaction already in the app took the payment, without the text', async () => {
-    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '12000.00', currency: 'UAH', counterparty: 'ОСББ' });
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '12000.00', currency: 'UAH', counterparty: 'ОСББ' , card: null });
     const log = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
     const { service, create } = serviceWith();
     create.mockResolvedValue({ transaction: { id: 'rent' }, replayed: false, settled: true });
@@ -67,7 +79,7 @@ describe('ExternalNotificationsService', () => {
   });
 
   it("files the payment by the group's category rules, going by the shop's name", async () => {
-    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '120.00', currency: 'UAH', counterparty: 'UKLON' });
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '120.00', currency: 'UAH', counterparty: 'UKLON' , card: null });
     const transport = { id: 'transport', type: 'expense', parentId: null, archived: false };
     const taxi = { id: 'taxi', type: 'expense', parentId: 'transport', archived: false };
     const { service, create } = serviceWith([card], [{ pattern: 'Uklon', categoryId: 'taxi', createdAt: new Date(0) }], [transport, taxi]);
@@ -85,7 +97,7 @@ describe('ExternalNotificationsService', () => {
   });
 
   it('leaves the note out when the bank names nobody', async () => {
-    parse.mockReturnValue({ kind: 'movement', type: 'income', amount: '500', currency: null, counterparty: null });
+    parse.mockReturnValue({ kind: 'movement', type: 'income', amount: '500', currency: null, counterparty: null , card: null });
     const { service, create } = serviceWith();
 
     await service.forward(apiKey, { type: 'abank', text: 'Зарахування 500 UAH' });
@@ -128,7 +140,7 @@ describe('ExternalNotificationsService', () => {
   });
 
   it('never logs a text it reads', async () => {
-    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '1', currency: 'UAH', counterparty: null });
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '1', currency: 'UAH', counterparty: null , card: null });
     const { service } = serviceWith();
 
     await service.forward(apiKey, { type: 'abank', text: 'Покупка 1 UAH' });
@@ -136,7 +148,7 @@ describe('ExternalNotificationsService', () => {
   });
 
   it('refuses a payment when no account receives the bank', async () => {
-    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '1', currency: 'UAH', counterparty: null });
+    parse.mockReturnValue({ kind: 'movement', type: 'expense', amount: '1', currency: 'UAH', counterparty: null , card: null });
     const { service, create } = serviceWith([{ ...card, notificationBank: null }]);
 
     await expect(service.forward(apiKey, { type: 'abank', text: 'Покупка 1 UAH' })).rejects.toThrow(/No account receives/);

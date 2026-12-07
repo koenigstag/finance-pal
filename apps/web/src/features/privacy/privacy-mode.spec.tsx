@@ -31,6 +31,7 @@ const account = (id: string, overrides: Partial<Account> = {}): Account => ({
   description: null,
   isIncludedInBalance: true,
   notificationBank: null,
+  notificationCard: null,
   sortOrder: 0,
   archived: false,
   archivedAt: null,

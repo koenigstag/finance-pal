@@ -11,6 +11,10 @@ export interface NotificationMovement {
   // Who the money went to or came from, as the bank printed it: a shop, a person. Null when the
   // text names nobody, as for a top-up.
   counterparty: string | null;
+  // The card's last digits, as many as the bank prints ("48" of PrivatBank's "5*48", "1111" of
+  // Raiffeisen's "*1111"): which of the bank's accounts in that currency it's about. Null when the
+  // text names no card, or more than one.
+  card: string | null;
 }
 
 // Something a bank tells about that moves no money: a code, an ad, a declined payment.

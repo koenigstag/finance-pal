@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { booleanQuerySchema } from '../common/boolean-query.schema.js';
 import { moneySchema, signedMoneySchema } from '../common/money.schema.js';
 import { errorSchema } from '../common/error.schema.js';
-import { notificationBankSchema } from '../external/notification-banks.js';
+import { notificationBankSchema, notificationCardSchema } from '../external/notification-banks.js';
 
 const c = initContract();
 
@@ -24,6 +24,8 @@ export const accountSchema = z.object({
   isIncludedInBalance: z.boolean(),
   // The bank whose notifications, forwarded to the external API, are recorded on this account.
   notificationBank: notificationBankSchema.nullable(),
+  // Which of that bank's cards, by its last digits; null for any of them.
+  notificationCard: notificationCardSchema.nullable(),
   sortOrder: z.number().int(),
   archived: z.boolean(),
   archivedAt: z.string().datetime().nullable(),
@@ -58,6 +60,8 @@ const createAccountBodySchema = z.object({
   isIncludedInBalance: z.boolean().optional(),
   // null: none.
   notificationBank: notificationBankSchema.nullable().optional(),
+  // null: any of the bank's cards.
+  notificationCard: notificationCardSchema.nullable().optional(),
   // Where it sits among the group's accounts, lowest first. Left out on create, the account goes
   // last.
   sortOrder: z.number().int().optional(),

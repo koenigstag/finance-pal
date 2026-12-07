@@ -20,6 +20,7 @@ function toAccountDto({ account, balance }: AccountWithBalance) {
     isIncludedInBalance: account.isIncludedInBalance,
     // Written only through this contract's enum, so it's always one of the banks.
     notificationBank: account.notificationBank as NotificationBank | null,
+    notificationCard: account.notificationCard,
     sortOrder: account.sortOrder,
     archived: account.archived,
     archivedAt: account.archivedAt?.toISOString() ?? null,
