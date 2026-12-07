@@ -1,9 +1,8 @@
 import { useTranslation } from 'react-i18next';
 import { useCurrencyCodes, useRates } from '@/features/currencies/queries';
 import { useProfile } from '@/features/profile/queries';
-import { convertMoney, moneySign, sumMoney } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { convertMoney, sumMoney } from '@/lib/money';
+import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import { useAccounts } from './queries';
 
@@ -17,7 +16,8 @@ import { useAccounts } from './queries';
  */
 export function AccountsTotal({ groupId, className }: { groupId: string; className?: string }) {
   const { t } = useTranslation();
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
   const accounts = useAccounts(groupId);
   const profile = useProfile();
   const currencyCodes = useCurrencyCodes();
@@ -42,8 +42,8 @@ export function AccountsTotal({ groupId, className }: { groupId: string; classNa
   return (
     <div className={cn('flex min-w-0 flex-col items-center leading-tight', className)}>
       <span className="truncate text-xs text-muted-foreground">{t('accounts.total')}</span>
-      <span className={cn('truncate font-semibold tabular-nums', signColor(moneySign(total)))}>
-        {formatAmount(total, currencyCodes.get(currencyId), { currencyDisplay: 'narrowSymbol' })}
+      <span className={cn('truncate font-semibold tabular-nums', balanceColor(total))}>
+        {formatBalance(total, currencyCodes.get(currencyId), { currencyDisplay: 'narrowSymbol' })}
       </span>
     </div>
   );

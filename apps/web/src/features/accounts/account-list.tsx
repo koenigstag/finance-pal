@@ -5,9 +5,7 @@ import { AppearanceIcon } from '@/components/appearance/appearance-icon';
 import { ReorderGrip } from '@/components/reorder-grip';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { useDragReorder } from '@/lib/drag-reorder';
-import { moneySign } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import { accountSections, type AccountSection, type AccountSectionKey } from './account-order';
 import type { Account } from './queries';
@@ -116,9 +114,10 @@ interface AccountRowProps {
 function AccountRow({ account, onSelect, className }: AccountRowProps) {
   const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
   // Symbols rather than codes (₴, not UAH): shorter, and the list is about the amounts.
-  const balance = formatAmount(account.balance, currencyCodes.get(account.currencyId), {
+  const balance = formatBalance(account.balance, currencyCodes.get(account.currencyId), {
     currencyDisplay: 'narrowSymbol',
   });
   const layout = cn('flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left', className);
@@ -133,7 +132,7 @@ function AccountRow({ account, onSelect, className }: AccountRowProps) {
           <StarIcon className="size-3.5 shrink-0 fill-amber-400 text-amber-400" aria-label={t('accounts.favourite')} />
         )}
       </p>
-      <p className={cn('text-right font-medium tabular-nums', signColor(moneySign(account.balance)))}>{balance}</p>
+      <p className={cn('text-right font-medium tabular-nums', balanceColor(account.balance))}>{balance}</p>
     </>
   );
 

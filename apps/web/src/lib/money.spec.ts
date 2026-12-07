@@ -91,6 +91,14 @@ describe('maskMoney', () => {
     expect(maskMoney('-20', 'EUR', 'en-US')).toBe('-€••••');
   });
 
+  it("leaves the sign out when asked, for a balance: held or owed reads the same", () => {
+    expect(maskMoney('-20', 'EUR', 'en-US', { signDisplay: 'never' })).toBe('€••••');
+    expect(maskMoney('-20', 'UAH', 'uk', { currencyDisplay: 'narrowSymbol', signDisplay: 'never' })).toBe(
+      maskMoney('20', 'UAH', 'uk', { currencyDisplay: 'narrowSymbol' }),
+    );
+    expect(maskMoney('-3', undefined, 'en-US', { signDisplay: 'never' })).toBe('••••');
+  });
+
   it('masks a plain number without a currency', () => {
     expect(maskMoney('3', undefined, 'en-US')).toBe('••••');
   });

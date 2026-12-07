@@ -4,8 +4,7 @@ import { useCurrencyCodes, useRates } from '@/features/currencies/queries';
 import { RatesNote } from '@/features/currencies/rates-note';
 import { useProfile } from '@/features/profile/queries';
 import { convertMoney, moneySign, sumMoney } from '@/lib/money';
-import { useFormatMoney } from '@/lib/use-money';
-import { signColor } from '@/lib/money-colors';
+import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
 import type { Account } from './queries';
 
@@ -189,14 +188,12 @@ function SummaryTable({ caption, columns, rows, footer }: SummaryTableProps) {
 }
 
 function Amount({ amount, code, colSpan }: { amount: string; code: string | undefined; colSpan?: number }) {
-  const formatAmount = useFormatMoney();
+  const formatBalance = useFormatBalance();
+  const balanceColor = useBalanceColor();
 
   return (
-    <td
-      colSpan={colSpan}
-      className={cn('px-3 py-2 text-right whitespace-nowrap tabular-nums', signColor(moneySign(amount)))}
-    >
-      {formatAmount(amount, code, { currencyDisplay: 'narrowSymbol' })}
+    <td colSpan={colSpan} className={cn('px-3 py-2 text-right whitespace-nowrap tabular-nums', balanceColor(amount))}>
+      {formatBalance(amount, code, { currencyDisplay: 'narrowSymbol' })}
     </td>
   );
 }
