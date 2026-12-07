@@ -1,20 +1,14 @@
-import { ACCOUNT_TYPES } from '@ft/shared-contracts';
 import { StarIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
+import { ReorderGrip } from '@/components/reorder-grip';
 import { useCurrencyCodes } from '@/features/currencies/queries';
-import { moneySign } from '@/lib/money';
+import { useDragReorder } from '@/lib/drag-reorder';
 import { useBalanceColor, useFormatBalance } from '@/lib/use-money';
 import { cn } from '@/lib/utils';
+import { accountSections, type AccountSection, type AccountSectionKey } from './account-order';
 import type { Account } from './queries';
-
-// Section order: everyday money first, then what's put aside; debts follow, split by who owes whom.
-const GROUP_ORDER = ['regular', 'savings'] as const satisfies readonly (typeof ACCOUNT_TYPES)[number][];
-
-// A debt account's balance says who owes whom: below zero the debt is yours, above it someone owes
-// you, and at zero it is settled — still worth keeping, but it has nothing to do with today.
-const debtsWhere = (accounts: Account[], sign: -1 | 0 | 1) =>
-  accounts.filter((account) => account.type === 'debt' && moneySign(account.balance) === sign);
 
 interface AccountListProps {
   accounts: Account[];
@@ -27,49 +21,50 @@ interface AccountListProps {
  * Debts come as three: what you owe, what you're owed, and what's settled.
  */
 export function AccountList({ accounts, onSelect }: AccountListProps) {
-  const { t } = useTranslation();
-
   return (
     <div className="flex flex-col gap-4">
-      {GROUP_ORDER.map((type) => (
-        <AccountSection
-          key={type}
-          id={`accounts-${type}`}
-          heading={t(`accounts.groups.${type}`)}
-          accounts={accounts.filter((account) => account.type === type)}
-          onSelect={onSelect}
-        />
+      {accountSections(accounts).map((section) => (
+        <Section key={section.key} sectionKey={section.key}>
+          <AccountRows accounts={section.accounts} onSelect={onSelect} />
+        </Section>
       ))}
-      <AccountSection id="accounts-owe" heading={t('accounts.groups.owe')} accounts={debtsWhere(accounts, -1)} onSelect={onSelect} />
-      <AccountSection id="accounts-owed" heading={t('accounts.groups.owed')} accounts={debtsWhere(accounts, 1)} onSelect={onSelect} />
-      <AccountSection
-        id="accounts-settled"
-        heading={t('accounts.groups.settled')}
-        accounts={debtsWhere(accounts, 0)}
-        onSelect={onSelect}
-      />
     </div>
   );
 }
 
-interface AccountSectionProps {
-  id: string;
-  heading: string;
-  accounts: Account[];
-  onSelect: (account: Account) => void;
+interface AccountReorderListProps {
+  sections: AccountSection[];
+  // Where a row in one of the sections went.
+  onMove: (key: AccountSectionKey, from: number, to: number) => void;
 }
 
-function AccountSection({ id, heading, accounts, onSelect }: AccountSectionProps) {
-  if (accounts.length === 0) {
-    return null;
-  }
+/**
+ * The same sections, with each row taken by its grip instead of opening anything. An account moves
+ * among the others in its section: which section it is in follows from the account itself — its
+ * kind, and for a debt who owes whom — which is the edit dialog's business, not a drag's.
+ */
+export function AccountReorderList({ sections, onMove }: AccountReorderListProps) {
+  return (
+    <div className="flex flex-col gap-4">
+      {sections.map((section) => (
+        <Section key={section.key} sectionKey={section.key}>
+          <ReorderRows accounts={section.accounts} onMove={(from, to) => onMove(section.key, from, to)} />
+        </Section>
+      ))}
+    </div>
+  );
+}
+
+function Section({ sectionKey, children }: { sectionKey: AccountSectionKey; children: ReactNode }) {
+  const { t } = useTranslation();
+  const id = `accounts-${sectionKey}`;
 
   return (
     <section aria-labelledby={id} className="flex flex-col gap-1">
       <h2 id={id} className="px-1 text-sm font-medium text-muted-foreground">
-        {heading}
+        {t(`accounts.groups.${sectionKey}`)}
       </h2>
-      <AccountRows accounts={accounts} onSelect={onSelect} />
+      {children}
     </section>
   );
 }
@@ -80,14 +75,43 @@ export function AccountRows({ accounts, onSelect }: { accounts: Account[]; onSel
     <ul className="divide-y rounded-xl border">
       {accounts.map((account) => (
         <li key={account.id}>
-          <AccountRow account={account} onSelect={onSelect} />
+          <AccountRow account={account} onSelect={() => onSelect(account)} />
         </li>
       ))}
     </ul>
   );
 }
 
-function AccountRow({ account, onSelect }: { account: Account; onSelect: (account: Account) => void }) {
+function ReorderRows({ accounts, onMove }: { accounts: Account[]; onMove: (from: number, to: number) => void }) {
+  const { t } = useTranslation();
+  const reorder = useDragReorder(accounts.length, onMove);
+
+  return (
+    <ul className="divide-y rounded-xl border">
+      {accounts.map((account, index) => (
+        <li
+          key={account.id}
+          {...reorder.row(index)}
+          // Only the row being carried paints a background — over the rows it passes, and without
+          // squaring off the corners of the list it sits in.
+          className={cn('flex', reorder.dragging === index && 'rounded-xl bg-background shadow-lg ring-1 ring-border')}
+        >
+          <ReorderGrip {...reorder.handle(index)} label={t('accounts.reorder.move', { name: account.name })} />
+          <AccountRow account={account} className="flex-1" />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+interface AccountRowProps {
+  account: Account;
+  // What opening the row does, where it opens anything: a row being rearranged is only read.
+  onSelect?: () => void;
+  className?: string;
+}
+
+function AccountRow({ account, onSelect, className }: AccountRowProps) {
   const { t } = useTranslation();
   const currencyCodes = useCurrencyCodes();
   const formatBalance = useFormatBalance();
@@ -96,13 +120,9 @@ function AccountRow({ account, onSelect }: { account: Account; onSelect: (accoun
   const balance = formatBalance(account.balance, currencyCodes.get(account.currencyId), {
     currencyDisplay: 'narrowSymbol',
   });
-
-  return (
-    <button
-      type="button"
-      className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left hover:bg-muted/50"
-      onClick={() => onSelect(account)}
-    >
+  const layout = cn('flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left', className);
+  const content = (
+    <>
       <AppearanceIcon icon={account.icon} color={account.color} fallbackIcon="wallet" />
       <p className="flex min-w-0 flex-1 items-center gap-1.5 font-medium">
         <span className="truncate">{account.name}</span>
@@ -113,6 +133,14 @@ function AccountRow({ account, onSelect }: { account: Account; onSelect: (accoun
         )}
       </p>
       <p className={cn('text-right font-medium tabular-nums', balanceColor(account.balance))}>{balance}</p>
+    </>
+  );
+
+  return onSelect ? (
+    <button type="button" className={cn(layout, 'hover:bg-muted/50')} onClick={onSelect}>
+      {content}
     </button>
+  ) : (
+    <div className={layout}>{content}</div>
   );
 }

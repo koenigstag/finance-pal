@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildTree, move, moveSubcategory, orderedIds } from './category-order';
+import { buildTree, moveSubcategory, orderedIds } from './category-order';
 import type { Category } from './queries';
 
 const category = (id: string, overrides: Partial<Category> = {}): Category => ({
@@ -37,19 +37,6 @@ describe('buildTree', () => {
 
   it('lifts a subcategory whose parent is not in the list to the top level', () => {
     expect(buildTree([category('orphan', { parentId: 'archived' })], 'expense').map(({ category: c }) => c.id)).toEqual(['orphan']);
-  });
-});
-
-describe('move', () => {
-  it('takes the item out and puts it back where it landed', () => {
-    expect(move(['a', 'b', 'c', 'd'], 0, 2)).toEqual(['b', 'c', 'a', 'd']);
-    expect(move(['a', 'b', 'c', 'd'], 3, 1)).toEqual(['a', 'd', 'b', 'c']);
-  });
-
-  it('leaves the list it was given alone', () => {
-    const items = ['a', 'b'];
-    expect(move(items, 0, 1)).toEqual(['b', 'a']);
-    expect(items).toEqual(['a', 'b']);
   });
 });
 

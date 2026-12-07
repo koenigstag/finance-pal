@@ -4,7 +4,6 @@ import {
   ArrowUpIcon,
   CheckIcon,
   ChevronDownIcon,
-  GripVerticalIcon,
   PlusIcon,
   ShapesIcon,
   XIcon,
@@ -17,6 +16,7 @@ import { CATEGORY_TYPES } from '@ft/shared-contracts';
 import { AppearanceIcon } from '@/components/appearance/appearance-icon';
 import { PAGE_BOTTOM_SPACE, PageHeader } from '@/components/page-header';
 import { QueryError } from '@/components/query-error';
+import { ReorderGrip } from '@/components/reorder-grip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
@@ -25,13 +25,13 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group';
 import { useCurrencyCodes } from '@/features/currencies/queries';
 import { useGroupScope } from '@/features/groups/group-context';
 import { useProfile } from '@/features/profile/queries';
-import { useDragReorder, type ReorderHandleProps } from '@/lib/drag-reorder';
+import { move, useDragReorder } from '@/lib/drag-reorder';
 import { useSwipeTrack } from '@/lib/swipe';
 import { cn } from '@/lib/utils';
 import { ArchiveCategoryDialog } from './archive-category-dialog';
 import { CategoryActionsSheet, type CategoryAction } from './category-actions-sheet';
 import { CategoryDialog } from './category-dialog';
-import { buildTree, move, moveSubcategory, orderedIds, type CategoryTree } from './category-order';
+import { buildTree, moveSubcategory, orderedIds, type CategoryTree } from './category-order';
 import { useCategories, useReorderCategories, type Category } from './queries';
 
 type CategoryType = Category['type'];
@@ -499,24 +499,6 @@ function SubcategoryReorderList({ listId, subcategories, onMove }: SubcategoryRe
         </li>
       ))}
     </ul>
-  );
-}
-
-interface ReorderGripProps extends ReorderHandleProps {
-  label: string;
-}
-
-/** What a row is dragged by — and, for a keyboard, what moves it with the up and down arrows. */
-function ReorderGrip({ label, ...handle }: ReorderGripProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className="flex w-12 shrink-0 cursor-grab items-center justify-center text-muted-foreground hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:outline-none active:cursor-grabbing"
-      {...handle}
-    >
-      <GripVerticalIcon className="size-4" />
-    </button>
   );
 }
 
