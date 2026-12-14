@@ -22,6 +22,8 @@ interface PeriodTransactionsProps {
   // Everything the page filters by apart from the period, which is this panel's own.
   accountId?: string;
   categoryId?: string;
+  // Only what is filed under no category; not beside categoryId.
+  uncategorized?: boolean;
   type?: TransactionFilters['type'];
   search: string;
   amountBounds: AmountBounds;
@@ -48,6 +50,7 @@ export function PeriodTransactions({
   period,
   accountId,
   categoryId,
+  uncategorized,
   type,
   search,
   amountBounds,
@@ -64,13 +67,14 @@ export function PeriodTransactions({
       ...periodBounds(period),
       accountId,
       categoryId,
+      uncategorized: uncategorized ? 'true' : undefined,
       type,
       search: search || undefined,
       ...amountBounds,
     }),
     // The key stands for the period: a new object for the same days asks for nothing new.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [key, accountId, categoryId, type, search, amountBounds],
+    [key, accountId, categoryId, uncategorized, type, search, amountBounds],
   );
   const pages = useTransactionPages(groupId, filters);
   const loaded = useMemo(() => pages.data?.pages.flatMap((page) => page.items) ?? [], [pages.data]);

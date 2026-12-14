@@ -23,7 +23,7 @@ import { TransactionActionsSheet, type TransactionAction } from './transaction-a
 import { TransactionDateSheet } from './transaction-date-sheet';
 import { TransactionDialog } from './transaction-dialog';
 import { isPlannedDay } from './transaction-form-model';
-import { TransactionFiltersSheet, type TransactionFilterValues } from './transaction-filters-sheet';
+import { NO_CATEGORY, TransactionFiltersSheet, type TransactionFilterValues } from './transaction-filters-sheet';
 
 type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
@@ -193,7 +193,8 @@ export function TransactionsPage() {
               groupId={group.id}
               period={panelPeriod}
               accountId={accountId}
-              categoryId={categoryId}
+              categoryId={categoryId === NO_CATEGORY ? undefined : categoryId}
+              uncategorized={categoryId === NO_CATEGORY}
               type={type}
               search={search}
               amountBounds={amountFilter}

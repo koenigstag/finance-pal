@@ -1,5 +1,6 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
+import { booleanQuerySchema } from '../common/boolean-query.schema.js';
 import { moneySchema } from '../common/money.schema.js';
 import { errorSchema } from '../common/error.schema.js';
 import { percentageSchema } from '../common/percentage.schema.js';
@@ -101,6 +102,8 @@ const transactionListQuerySchema = z.object({
   accountId: z.string().uuid().optional(),
   // A category or a subcategory; a category matches its subcategories' transactions as well.
   categoryId: z.string().uuid().optional(),
+  // Only expenses and incomes filed under no category: what's left to file. Transfers never have one.
+  uncategorized: booleanQuerySchema.optional(),
   tagId: z.string().uuid().optional(),
   type: transactionTypeSchema.optional(),
   dateFrom: z.string().datetime().optional(),
