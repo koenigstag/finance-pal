@@ -6,7 +6,16 @@ import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Field, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { accountSections, type AccountSectionKey } from '@/features/accounts/account-order';
 import type { Account } from '@/features/accounts/queries';
 import { categoryOptions, type Category } from '@/features/categories/queries';
 import { parseMoneyInput } from '@/lib/money';
@@ -22,12 +31,16 @@ type TransactionType = (typeof TRANSACTION_TYPES)[number];
 
 // Select items can't have an empty value; this one means "no filter".
 const ALL = 'all';
+// The category filter's value for what is filed under no category at all. Not an id, so it can't
+// be mistaken for one, and short, since it ends up in the URL.
+export const NO_CATEGORY = 'none';
 const TYPING_DEBOUNCE_MS = 300;
 
 export interface TransactionFilterValues {
   search: string;
   accountId?: string;
   type?: TransactionType;
+  // A category's id, or NO_CATEGORY.
   categoryId?: string;
   // How the amount compares to `amount`; between takes `amountTo` as well. Amounts are money
   // strings ("1250.5").
@@ -72,6 +85,15 @@ export function TransactionFiltersSheet({
           ),
     [categories, type],
   );
+  // As the accounts page lists them: under the same sections, in the order set there, and the
+  // archived ones last, as that page folds them away below the rest.
+  const accountFilterGroups = useMemo(() => {
+    const groups: { key: AccountSectionKey | 'archived'; accounts: Account[] }[] = accountSections(
+      accounts.filter((account) => !account.archived),
+    );
+    const archived = accounts.filter((account) => account.archived);
+    return archived.length > 0 ? [...groups, { key: 'archived' as const, accounts: archived }] : groups;
+  }, [accounts]);
   const hasFilters =
     Boolean(search || accountId || type || categoryId) ||
     filtersByAmount({ condition: amountCondition, amount, amountTo });
@@ -162,11 +184,17 @@ export function TransactionFiltersSheet({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>{t('transactions.filters.allAccounts')}</SelectItem>
-                {accounts.map((account) => (
-                  <SelectItem key={account.id} value={account.id}>
-                    <AppearanceIcon icon={account.icon} color={account.color} fallbackIcon="wallet" size="sm" />
-                    {account.name}
-                  </SelectItem>
+                {accountFilterGroups.map((group) => (
+                  <SelectGroup key={group.key}>
+                    {/* A single section needs no heading, as in the account pickers. */}
+                    {accountFilterGroups.length > 1 && <SelectLabel>{t(`accounts.groups.${group.key}`)}</SelectLabel>}
+                    {group.accounts.map((account) => (
+                      <SelectItem key={account.id} value={account.id}>
+                        <AppearanceIcon icon={account.icon} color={account.color} fallbackIcon="wallet" size="sm" />
+                        {account.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
                 ))}
               </SelectContent>
             </Select>
@@ -206,6 +234,12 @@ export function TransactionFiltersSheet({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={ALL}>{t('transactions.filters.allCategories')}</SelectItem>
+                <SelectItem value={NO_CATEGORY}>
+                  <span className="flex items-center gap-2">
+                    <AppearanceIcon placeholder="none" size="sm" />
+                    {t('transactions.noCategory')}
+                  </span>
+                </SelectItem>
                 {categoryFilterOptions.map(({ category, depth }) => (
                   <SelectItem key={category.id} value={category.id}>
                     <span className="flex items-center gap-2" style={{ paddingInlineStart: `${depth}rem` }}>

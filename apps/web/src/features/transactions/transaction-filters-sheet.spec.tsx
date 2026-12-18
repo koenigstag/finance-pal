@@ -1,13 +1,18 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '@/i18n';
-import { TransactionFiltersSheet, type TransactionFilterValues } from './transaction-filters-sheet';
+import type { Account } from '@/features/accounts/queries';
+import type { Category } from '@/features/categories/queries';
+import { NO_CATEGORY, TransactionFiltersSheet, type TransactionFilterValues } from './transaction-filters-sheet';
 
 // jsdom has none of these, which the condition picker calls on the option it opens onto.
 Element.prototype.scrollIntoView = vi.fn();
 Element.prototype.hasPointerCapture = vi.fn(() => false);
 
-function renderSheet(values: Partial<TransactionFilterValues> = {}) {
+function renderSheet(
+  values: Partial<TransactionFilterValues> = {},
+  { accounts = [], categories = [] }: { accounts?: Account[]; categories?: Category[] } = {},
+) {
   const onChange = vi.fn();
   const sheet = (next: Partial<TransactionFilterValues>) => (
     <TransactionFiltersSheet
@@ -16,8 +21,8 @@ function renderSheet(values: Partial<TransactionFilterValues> = {}) {
       values={{ search: '', amountCondition: 'eq', ...next }}
       onChange={onChange}
       onReset={() => undefined}
-      accounts={[]}
-      categories={[]}
+      accounts={accounts}
+      categories={categories}
     />
   );
   const view = render(sheet(values));
@@ -100,5 +105,74 @@ describe('TransactionFiltersSheet: amount', () => {
 
     rerender({ amountCondition: 'gt', amount: '100' });
     expect(reset()).toBe(false);
+  });
+});
+
+const account = (id: string, type: Account['type'], { balance = '0.00', archived = false } = {}) =>
+  ({ id, name: id, type, balance, archived, icon: null, color: null }) as unknown as Account;
+const category = (id: string, type: Category['type'], sortOrder: number) =>
+  ({ id, name: id, type, sortOrder, parentId: null, archived: false, icon: null, color: null }) as unknown as Category;
+
+// Each heading of an open picker followed by the options under it, as they read top to bottom.
+const pickerLines = () =>
+  Array.from(document.querySelectorAll('[data-slot="select-label"], [role="option"]')).map((node) =>
+    node.getAttribute('role') === 'option' ? node.textContent : `# ${node.textContent}`,
+  );
+
+describe('TransactionFiltersSheet: account', () => {
+  it('lists accounts as the accounts page does: by section, archived ones last', () => {
+    // As the API sends them: by where they were put, whatever kind each is now.
+    renderSheet(
+      {},
+      {
+        accounts: [
+          account('loan', 'debt', { balance: '-100.00' }),
+          account('old card', 'regular', { archived: true }),
+          account('card', 'regular'),
+          account('jar', 'savings'),
+          account('sam', 'debt', { balance: '20.00' }),
+          account('cash', 'regular'),
+        ],
+      },
+    );
+    fireEvent.click(screen.getByRole('combobox', { name: 'Account' }));
+
+    expect(pickerLines()).toEqual([
+      'All accounts',
+      '# Regular',
+      'card',
+      'cash',
+      '# Savings',
+      'jar',
+      '# I owe',
+      'loan',
+      '# Owes me',
+      'sam',
+      '# Archived',
+      'old card',
+    ]);
+  });
+
+  it('gives a single section no heading', () => {
+    renderSheet({}, { accounts: [account('card', 'regular'), account('cash', 'regular')] });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Account' }));
+
+    expect(pickerLines()).toEqual(['All accounts', 'card', 'cash']);
+  });
+});
+
+describe('TransactionFiltersSheet: category', () => {
+  it('offers what is filed under no category, right after every category', () => {
+    const { onChange } = renderSheet({}, { categories: [category('food', 'expense', 0), category('salary', 'income', 0)] });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Category' }));
+
+    expect(pickerLines()).toEqual(['All categories', 'No category', 'salary', 'food']);
+    fireEvent.click(screen.getByRole('option', { name: 'No category' }));
+    expect(onChange).toHaveBeenCalledWith({ categoryId: NO_CATEGORY });
+  });
+
+  it('shows the filter for no category as chosen', () => {
+    renderSheet({ categoryId: NO_CATEGORY });
+    expect(screen.getByRole('combobox', { name: 'Category' }).textContent).toBe('No category');
   });
 });
